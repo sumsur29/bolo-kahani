@@ -1,0 +1,367 @@
+'use strict';
+const BUILD='1';
+const FAST=/[?&]fast/.test(location.search);            // test hook: skips narration time
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], app=$('#app'), svg=$('#stage'), world=$('#world'), itemsG=$('#items'), NS='http://www.w3.org/2000/svg';
+const bag=$('#bag'), micBtn=$('#mic'), okBtn=$('#ok'), ring=$('#ring'), lineEl=$('#line'), wordEl=$('#word'), glossEl=$('#gloss'), dotsEl=$('#dots'), turnEl=$('#turn'), playV=$('.v-play'), hintEl=$('#hint');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const task=x=>{window.__task=x};
+
+/* ================= settings + progress ================= */
+const S={music:1,sens:1,judge:'any',done:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('bolo.v3')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('bolo.v3',JSON.stringify(S))}catch(e){}};
+
+/* ================= cancellable waits ================= */
+const CANCEL=Symbol('cancel'), aborts=new Set();
+function P(setup){return new Promise((res,rej)=>{let clean=null;
+  const ab=()=>{clean&&clean();rej(CANCEL)};aborts.add(ab);
+  const done=v=>{if(!aborts.delete(ab))return;clean&&clean();res(v)};clean=setup(done)||null})}
+const wait=ms=>P(done=>{const t=setTimeout(done,FAST?ms/10:ms);return()=>clearTimeout(t)});
+const awake=()=>document.hidden?P(done=>{const h=()=>{if(!document.hidden)done()};document.addEventListener('visibilitychange',h);return()=>document.removeEventListener('visibilitychange',h)}):Promise.resolve();
+function abortAll(){for(const a of [...aborts])a();aborts.clear()}
+
+/* ================= sound ================= */
+let ac=null, musicG=null, sfxG=null, noiseBuf=null, coolUntil=0;
+const quiet=ms=>{coolUntil=Math.max(coolUntil,performance.now()+ms)};   // keep the mic from hearing our own sounds
+function initAudio(){
+  if(ac)return;ac=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);
+  musicG=ac.createGain();musicG.gain.value=0;musicG.connect(comp);
+  sfxG=ac.createGain();sfxG.gain.value=.9;sfxG.connect(comp);
+  noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+}
+function tone(o){if(!ac)return;const t=(o.t||ac.currentTime)+(o.at||0),os=ac.createOscillator(),g=ac.createGain();
+  os.type=o.type||'sine';os.frequency.setValueAtTime(o.f,t);if(o.f2)os.frequency.exponentialRampToValueAtTime(o.f2,t+o.d);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(o.v||.2,t+(o.a||.012));g.gain.exponentialRampToValueAtTime(.0001,t+o.d);
+  os.connect(g).connect(o.dest||sfxG);os.start(t);os.stop(t+o.d+.05)}
+function hiss(o){if(!ac)return;const t=(o.t||ac.currentTime)+(o.at||0),s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  s.buffer=noiseBuf;s.loop=true;f.type=o.ft||'bandpass';f.Q.value=o.q||1;f.frequency.setValueAtTime(o.ff,t);if(o.ff2)f.frequency.exponentialRampToValueAtTime(o.ff2,t+o.d);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(o.v||.2,t+(o.a||.01));g.gain.exponentialRampToValueAtTime(.0001,t+o.d);
+  s.connect(f).connect(g).connect(o.dest||sfxG);s.start(t);s.stop(t+o.d+.05)}
+const N={G2:98,C3:130.81,C4:261.63,D4:293.66,E4:329.63,G4:392,A4:440,C5:523.25,D5:587.33,E5:659.25,G5:783.99,A5:880,C6:1046.5,D6:1174.7,E6:1318.5,G6:1568};
+const PENTA=[N.C5,N.D5,N.E5,N.G5,N.A5];
+const bell=(f,at=0,v=.16,dest)=>{tone({f,at,d:.7,v,dest});tone({f:f*2.76,at,d:.35,v:v*.25,dest})};
+const sfx={
+  pop(){quiet(350);hiss({ft:'highpass',ff:1400,d:.1,v:.5});tone({f:560,f2:130,d:.17,v:.3})},
+  splat(){quiet(400);hiss({ft:'lowpass',ff:1800,ff2:300,d:.22,v:.55});tone({f:220,f2:90,d:.2,v:.25})},
+  boing(){quiet(450);tone({f:190,f2:640,d:.14,v:.25});tone({f:640,f2:420,at:.14,d:.2,v:.2})},
+  toot(){quiet(650);[0,.012].forEach(x=>{tone({type:'sawtooth',f:233*(1+x),f2:349*(1+x),d:.22,v:.11});tone({type:'sawtooth',f:349*(1+x),f2:330*(1+x),at:.22,d:.3,v:.11})})},
+  neigh(){quiet(750);[1250,1050,1180,900,760].forEach((f,i)=>tone({type:'triangle',f,f2:f*.82,at:i*.09,d:.11,v:.15}))},
+  meow(){quiet(650);tone({type:'triangle',f:620,f2:980,d:.18,v:.16});tone({type:'triangle',f:980,f2:540,at:.18,d:.34,v:.16})},
+  chirp(){quiet(450);tone({f:2100,f2:3300,d:.09,v:.14});tone({f:2500,f2:3600,at:.13,d:.09,v:.14})},
+  swish(){quiet(450);hiss({ff:700,ff2:2600,d:.3,v:.25,q:.8})},
+  rustle(){quiet(400);hiss({ft:'highpass',ff:3000,d:.25,v:.16})},
+  whoosh(){quiet(1300);hiss({ff:300,ff2:1800,d:.7,v:.4,q:.7});hiss({ff:1800,ff2:400,at:.5,d:.7,v:.3,q:.7})},
+  twang(){quiet(600);tone({type:'sawtooth',f:520,f2:260,d:.5,v:.14});tone({f:1040,f2:520,d:.3,v:.1})},
+  roll(){quiet(800);for(let i=0;i<7;i++)tone({type:'square',f:150+i*8,at:i*.09,d:.05,v:.07})},
+  tick(){quiet(200);tone({f:1300,d:.05,v:.12})},
+  drip(){quiet(350);tone({f:1500,f2:620,d:.12,v:.2});tone({f:900,f2:1400,at:.1,d:.08,v:.1})},
+  knock(){quiet(350);tone({f:150,f2:90,d:.1,v:.5});hiss({ft:'lowpass',ff:900,d:.05,v:.4})},
+  creak(){quiet(1200);tone({type:'sawtooth',f:90,f2:170,d:1,v:.07});tone({type:'sawtooth',f:136,f2:250,d:1,v:.05})},
+  magic(){quiet(1100);for(let i=0;i<9;i++)bell(N.C5*Math.pow(2,[0,2,4,7,9,12,14,16,19][i]/12),i*.07,.11)},
+  twirl(){quiet(900);[N.C5,N.E5,N.G5,N.C6,N.E6,N.C6,N.G5].forEach((f,i)=>bell(f,i*.075,.14))},
+  boom(){quiet(600);tone({f:120,f2:50,d:.35,v:.35});hiss({ft:'highpass',ff:2500,at:.05,d:.5,v:.18})},
+  bell(){quiet(700);bell(N.E5);bell(N.A5,.12)},
+  pluck(f){quiet(450);f=f||PENTA[Math.random()*5|0];tone({type:'triangle',f,d:.5,v:.2});tone({f:f*2,d:.25,v:.06})},
+  step(i){quiet(500);bell([N.C5,N.E5,N.G5,N.C6][i]||N.C6,0,.2)},
+  count(i){quiet(300);bell(PENTA[i]||N.C6,0,.18)},
+  soft(){quiet(600);bell(N.G4,0,.12);bell(N.C5,.14,.12)},
+  jingle(i){quiet(1150);const k=Math.pow(2,[0,2,4,5,7,9,12][i%7]/12);
+    [N.C5,N.E5,N.G5,N.C6].forEach((f,j)=>bell(f*k,j*.11,.19));bell(N.E6*k,.5,.12);bell(N.G5*k,.5,.14);
+    for(let j=0;j<6;j++)tone({f:2400+Math.random()*2400,at:.5+j*.07,d:.12,v:.04})},
+  win(){quiet(4200);const m=[['C5',1],['D5',1],['E5',1],['G5',2],['G5',1],['A5',1],['G5',1],['E5',2],['D5',1],['E5',1],['G5',1],['A5',1],['C6',4]];
+    let t=0;m.forEach(([n,b])=>{bell(N[n],t,.2);tone({type:'triangle',f:N[n]/2,at:t,d:.3,v:.1});t+=b*.17});
+    [N.C4,N.E4,N.G4,N.C5].forEach(f=>tone({type:'triangle',f,at:t-.68,d:1.6,v:.09}))}
+};
+/* background tune: each chapter brings its own melody and tempo */
+let MEL=[],BEAT=.31,mStep=0,mNext=0,mTimer=0;
+function musicStart(){if(mTimer||!ac)return;mNext=ac.currentTime+.1;
+  mTimer=setInterval(()=>{if(!ac||ac.state!=='running'||!MEL.length)return;if(mNext<ac.currentTime-.05)mNext=ac.currentTime+.05;
+    while(mNext<ac.currentTime+.3){const n=MEL[mStep%MEL.length],t=mNext;
+      if(n){tone({type:'triangle',f:N[n],t,d:.55,v:.16,dest:musicG});tone({f:N[n]*2,t,d:.2,v:.03,dest:musicG})}
+      if(mStep%8===0)tone({f:mStep%32===8?N.G2:N.C3,t,d:1.8,v:.2,a:.05,dest:musicG});
+      if(mStep%4===2)hiss({ft:'highpass',ff:5000,t,d:.05,v:.03,dest:musicG});
+      mNext+=BEAT;mStep=(mStep+1)%32}},90)}
+let speakN=0, listeningUI=false;
+function mix(){if(!ac)return;const v=!S.music?0:listeningUI?0:app.classList.contains('home')?.3:speakN?.22:.6;
+  musicG.gain.cancelScheduledValues(ac.currentTime);musicG.gain.setTargetAtTime(v,ac.currentTime,listeningUI?.04:.2)}
+
+/* ================= narrator, with some life in it =================
+   The device voice is flat if you hand it a paragraph. So each line is cut into phrases and every
+   phrase gets its own pitch, pace and pause: questions lift, cheers jump, the cue word is slow and bright. */
+let voice=null;
+function pickVoice(){if(!('speechSynthesis' in window))return;const v=speechSynthesis.getVoices();
+  voice=v.find(x=>/^hi[-_]IN/i.test(x.lang)&&/female|lekha|swara|kiyara|google/i.test(x.name))||v.find(x=>/^hi/i.test(x.lang))||null;
+  $('#voiceStat').textContent=voice?('Device Hindi voice: '+voice.name):(v.length?'No Hindi voice found on this device — narration may be silent. Add one in the phone\'s text-to-speech settings.':'Using the device default voice.')}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function utter(text,pitch,rate){
+  return P(done=>{
+    if(FAST||!('speechSynthesis' in window)){const t=setTimeout(done,FAST?40:500+text.length*70);return()=>clearTimeout(t)}
+    const ss=speechSynthesis;let tm=0,t0=0,live=true,ended=false,born=performance.now();
+    const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';if(voice)u.voice=voice;u.rate=rate;u.pitch=pitch;
+    const fin=()=>{if(live){ended=true;done()}};
+    const end=()=>{const el=performance.now()-born;if(el<250){clearTimeout(tm);tm=setTimeout(fin,350+text.length*60)}else fin()};  // silent device: still leave time to read
+    u.onend=end;u.onerror=end;
+    const go=()=>{if(!live)return;born=performance.now();ss.speak(u);tm=setTimeout(fin,text.length*190/rate+2600)};
+    if(ss.speaking||ss.pending){ss.cancel();t0=setTimeout(go,100)}else go();
+    return()=>{live=false;clearTimeout(tm);clearTimeout(t0);if(!ended)try{ss.cancel()}catch(e){}}
+  });
+}
+const phrases=text=>(text.match(/[^।!?…—,]+[।!?…—,]*/g)||[text]).map(s=>s.trim()).filter(Boolean);
+async function speak(text,o={}){
+  await awake();
+  const base=o.pitch||1.1, rate=o.rate||.86, parts=o.flat?[text]:phrases(text);
+  speakN++;mix();
+  try{
+    let cue=false;
+    for(let i=0;i<parts.length;i++){
+      const s=parts[i],end=s.slice(-1);let p=base,r=rate,gap=200;
+      if(cue){p=base+.32;r=rate*.66;gap=260}                                   // the word she should say
+      else if(end==='?'){p=base+.3;r=rate*.94;gap=300}
+      else if(end==='!'){p=base+(i%2?.14:.26);r=rate*1.08;gap=210}
+      else if(end==='…'){p=base-.12;r=rate*.78;gap=420}
+      else if(end==='—'){p=base+.06;r=rate*.9;gap=360}                          // the hang before the word
+      else if(end===','){p=base+.08;r=rate;gap=110}
+      else{p=base-.08;r=rate*.94;gap=250}
+      cue=end==='—';
+      p+=(Math.random()-.5)*.09;
+      const clean=s.replace(/[—…,]/g,' ').trim();if(!clean)continue;
+      await utter(clean,clamp(p,.3,2),clamp(r,.4,1.4));
+      if(i<parts.length-1)await wait(gap);
+    }
+  }finally{speakN=Math.max(0,speakN-1);quiet(480);mix()}
+}
+async function say(text,o){lineEl.textContent=(o&&o.who?o.who+': ':'')+text;await speak(text,o)}
+
+/* ================= microphone ================= */
+const mic={state:'none',stream:null,track:null,err:''};
+let analyser=null,buf=null,floor=.012,lvl=0,thNow=.03,zeroMs=0,zeroTold=false;
+const det={on:false,frame:null,relax:1};
+function closeMic(){try{mic.stream&&mic.stream.getTracks().forEach(t=>t.stop())}catch(e){}mic.stream=mic.track=null;analyser=null}
+async function openMic(){
+  closeMic();
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){mic.state='insecure';micStat();return false}
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    mic.stream=s;mic.track=s.getAudioTracks()[0];
+    analyser=ac.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=0;buf=new Float32Array(analyser.fftSize);
+    ac.createMediaStreamSource(s).connect(analyser);
+    mic.track.onended=()=>{if(mic.state==='ok')micLost()};
+    mic.state='ok';zeroMs=0;micStat();return true;
+  }catch(e){
+    mic.err=e&&e.name||'Error';
+    mic.state={NotAllowedError:'blocked',SecurityError:'blocked',PermissionDeniedError:'blocked',NotFoundError:'nomic',DevicesNotFoundError:'nomic',OverconstrainedError:'nomic',NotReadableError:'busy',TrackStartError:'busy',AbortError:'busy'}[mic.err]||'error';
+    micStat();return false;
+  }
+}
+let lostBusy=false;
+async function micLost(){if(lostBusy)return;lostBusy=true;mic.state='lost';micStat();toast('The microphone dropped out — reconnecting…');
+  const ok=await openMic();lostBusy=false;
+  if(!ok){mic.state='tap';toast('Microphone unavailable. She says the word, then taps the yellow button.',7000)}else toast('Microphone is back.');
+  micStat()}
+function micStat(){
+  $('#micStat').textContent={none:'Not started yet',ok:'Listening normally',tap:'Off — playing with taps',lost:'Reconnecting…',insecure:'Needs an https address',blocked:'Blocked in the browser',nomic:'No microphone found',busy:'In use by another app',error:'Did not start ('+mic.err+')'}[mic.state];
+  turnEl.textContent=mic.state==='ok'?'अब तुम बोलो!':'बोलो, फिर बटन दबाओ!'}
+const threshold=()=>Math.min(.3,Math.max(.012,Math.max(.03,floor*3.2)*det.relax*S.sens));
+const HELP={
+  insecure:['Microphone needs https','This page is not on a secure address, so the browser will not offer the mic. Open the deployed https link instead. You can still play by tapping.'],
+  blocked:['Microphone is blocked','Allow it for this site: tap the lock or “aA” icon in the address bar → Microphone → Allow. On iPhone also check Settings › Apps › Safari › Microphone. Then try again.'],
+  nomic:['No microphone found','Check that a mic or headset is connected, then try again.'],
+  busy:['Microphone is busy','Another app or a call is using it. Close that, then try again.'],
+  error:['Microphone did not start','The browser reported an error. Try again, or play with taps.'],
+  silent:['I can’t hear anything','The mic is on but no voice came through. Move closer, check it isn’t covered or taken over by a call or headset, or raise sensitivity in the settings (top right). Then try again.']
+};
+function help(kind){const h=HELP[kind]||HELP.error;$('#helpT').textContent=h[0];$('#helpB').textContent=h[1]+(kind==='error'&&mic.err?' ('+mic.err+')':'');
+  app.classList.add('help');
+  return P(done=>{$('#helpRetry').onclick=()=>done('retry');$('#helpTaps').onclick=()=>done('taps');
+    return()=>{app.classList.remove('help');$('#helpRetry').onclick=$('#helpTaps').onclick=null}})}
+let toastT=0;
+function toast(msg,ms=4500){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
+
+/* optional: real Hindi word recognition, layered on top of "did she speak" */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recWant=false;
+const norm=s=>s.toLowerCase().replace(/[\s.,!?।\u200c\u200d]/g,'');
+function recStart(words,onMatch){if(S.judge!=='word'||!SR||mic.state!=='ok')return false;
+  try{recWant=true;rec=new SR();rec.lang='hi-IN';rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=true;
+    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)for(let j=0;j<e.results[i].length;j++){const tr=norm(e.results[i][j].transcript);if(words.some(w=>tr.includes(norm(w)))){onMatch();return}}};
+    rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){S.judge='any';save();segs();recWant=false;toast('Word check is not available on this device, so it has been turned off.',6000)}};
+    rec.onend=()=>{if(recWant&&rec)try{rec.start()}catch(e){}};rec.start();return true}catch(e){recWant=false;rec=null;return false}}
+function recStop(){recWant=false;if(rec){try{rec.onend=null;rec.abort()}catch(e){}rec=null}}
+
+/* one listening window → 'voice' | 'match' | 'tap' | 'soft' | 'timeout' */
+function hear({ms,words,allowSoft}){
+  return P(done=>{let heat=0,soft=0,left=ms,voiceAt=0;
+    const recOn=words?recStart(words,()=>done('match')):false;
+    det.on=true;det.frame=(dt,loud,rms,th)=>{left-=dt;
+      if(loud)heat+=dt;else{heat=Math.max(0,heat-dt*.6);if(rms>floor*1.9+.006)soft+=dt}
+      if(heat>190&&!voiceAt){
+        if(S.judge==='parent'&&mic.state==='ok'){heat=0;left=Math.max(left,6000);okBtn.classList.add('heard');return}   // she spoke: nudge the grown-up to confirm
+        voiceAt=performance.now();okBtn.classList.add('heard');if(!recOn)return done('voice')}
+      if(voiceAt&&performance.now()-voiceAt>1700)return done('voice');
+      if(allowSoft&&soft>1100&&!voiceAt)return done('soft');
+      if(left<=0&&!voiceAt)done('timeout')};
+    okBtn.onclick=()=>done('ok');
+    micBtn.onclick=()=>done(mic.state==='ok'?'poke':'tap');
+    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null;okBtn.classList.remove('heard');recStop()}})}
+function setListen(on){listeningUI=on;app.classList.toggle('listening',on);mix()}
+/* a full "say this word" turn: models it again, gets more sensitive, and never dead-ends */
+async function listenWord(s,o={}){
+  setListen(true);det.relax=1;let res=null,softUsed=false,retried=false;
+  try{
+    for(let n=0;n<3&&!res;){
+      const r=await hear({ms:n?8500:7500,words:s.alts||[s.word],allowSoft:!softUsed&&mic.state==='ok'});
+      if(r==='ok')res='match';
+      else if(r==='match'||r==='tap')res=r;
+      else if(r==='poke')await say('बोलो — '+s.word+'!');
+      else if(r==='voice'){if(S.judge==='word'&&SR&&mic.state==='ok'&&!retried&&!o.light){retried=true;await say('लगभग! एक बार और — '+s.word+'!')}else res=r}
+      else if(r==='soft'){softUsed=true;det.relax*=.7;await say('थोड़ा ज़ोर से! बोलो — '+s.word+'!')}
+      else{n++;det.relax*=.8;
+        if(n===1)await say('मेरे साथ बोलो… — '+s.word+'!');
+        else if(n===2)await say('एक बार और, ज़ोर से — '+s.word+'!')}
+    }
+  }finally{setListen(false);det.relax=1}
+  return res||'none';
+}
+
+/* ================= scene toolkit (shared by every chapter) ================= */
+let ch=null, skyTop=64, started=false, resumeAt=0, hintFn=null, lastWord='', down=false;
+function pt(x,y){const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(svg.getScreenCTM().inverse())}
+function measure(){const r=svg.getBoundingClientRect();if(!r.width)return;skyTop=Math.max(20,pt(r.left,r.top+62).y)}
+addEventListener('resize',measure);
+function anim(el,cls){if(!el)return;el.classList.remove(cls);void el.getBoundingClientRect();el.classList.add(cls);
+  el.addEventListener('animationend',()=>el.classList.remove(cls),{once:true})}
+function mk(tag,cls){const e=document.createElementNS(NS,tag);if(cls)e.setAttribute('class',cls);return e}
+function burst(x,y,cols,n=10,spread=46){const fx=$('#fx');for(let i=0;i<n;i++){const c=mk('circle');
+  c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',3+Math.random()*4);c.setAttribute('fill',cols[i%cols.length]);fx.appendChild(c);
+  const a=Math.PI*2*i/n+Math.random()*.5,d=spread*(.6+Math.random()*.6);
+  const an=c.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*d+'px,'+Math.sin(a)*d+'px)',opacity:0}],{duration:650,easing:'cubic-bezier(.2,.7,.3,1)'});
+  an.onfinish=()=>c.remove()}}
+const star=()=>anim($('#bigstar'),'go'), hop=()=>ch&&ch.heroHop();
+
+/* things to catch: balloons, stars, butterflies */
+let items=[], itemsLive=false, lastGot=0, onGot=null;
+function clearItems(){items.forEach(b=>b.el.remove());items=[];itemsLive=false;onGot=null;itemsG.innerHTML=''}
+function got(b){if(!b.alive)return;b.alive=false;b.el.remove();burst(b.x,b.y,[b.c,'#fff'],12,54);sfx.pop();lastGot=performance.now();onGot&&onGot(b)}
+function spawn(n,make,hi){clearItems();const xs=[52,122,196,318,356],fr=[.3,.78,.12,.86,.4],lo=skyTop+34;hi=Math.max(hi||318,lo+60);
+  items=xs.slice(0,n).map((x,i)=>{const m=make(i),el=mk('g','item cut');el.innerHTML=m.html+'<circle r="32" fill="transparent"/>';itemsG.appendChild(el);
+    const b={x,y:lo+(hi-lo)*fr[i],c:m.c,el,ph:i*1.3,alive:true,s:0};el.addEventListener('pointerdown',e=>{e.stopPropagation();got(b)});return b});lastGot=performance.now()}
+
+let last=0;
+function tick(t){
+  const dt=Math.min(50,t-last||16);last=t;const f=dt/16.7;
+  let rms=0,peak=0;
+  if(analyser&&mic.state==='ok'){analyser.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++){const v=buf[i];s+=v*v;const a=v<0?-v:v;if(a>peak)peak=a}rms=Math.sqrt(s/buf.length)}
+  const can=!speakN&&t>coolUntil&&!document.hidden;thNow=threshold();
+  if(mic.state==='ok'){
+    if(can)floor+=(rms-floor)*(rms<thNow?.03:.003);
+    if(mic.track&&mic.track.readyState==='ended')micLost();
+    if(det.on&&can){zeroMs=peak===0?zeroMs+dt:0;
+      if(zeroMs>6000&&!zeroTold){zeroTold=true;toast('No sound is reaching the mic. If a call or headset has it, tap the yellow button instead.',7000)}}
+  }
+  if(det.on&&det.frame&&can)det.frame(dt,mic.state==='ok'&&rms>thNow,rms,thNow);
+  lvl+=((det.on&&can?rms:0)-lvl)*.3;
+  ring.style.transform=det.on?'scale('+(1+Math.min(lvl*7,.75))+')':'';
+  if(sheetOn){$('#meter b').style.transform='scaleX('+Math.min(1,rms/.3)+')';$('#meter u').style.left=Math.min(100,thNow/.3*100)+'%'}
+  if(ch){
+    ch.tick(t,dt,f,det.on&&can?10+Math.min(26,lvl*220):0);
+    const m=itemsLive?ch.mover():null, helpNow=itemsLive&&t-lastGot>14000;
+    for(const b of items){if(!b.alive)continue;b.s+=(1-b.s)*.06*f;
+      if(helpNow){const dx=m.x-b.x,dy=m.y-b.y,d=Math.hypot(dx,dy)||1;b.x+=dx/d*16*dt/1000;b.y+=dy/d*16*dt/1000}
+      const by=b.y+Math.sin(t/800+b.ph)*5;b.el.setAttribute('transform','translate('+b.x.toFixed(1)+' '+by.toFixed(1)+') scale('+b.s.toFixed(2)+')');
+      if(m&&Math.hypot(m.x-b.x,m.y-by)<40)got(b)}
+  }
+  if(hintFn){const p=hintFn();hintEl.setAttribute('transform','translate('+p.x.toFixed(1)+' '+(p.y+Math.sin(t/260)*6).toFixed(1)+')')}
+  if(ac&&ac.state!=='running'&&!document.hidden&&started&&t-resumeAt>1000){resumeAt=t;ac.resume().catch(()=>{})}
+  requestAnimationFrame(tick);
+}
+/* everything in a scene answers a poke: data-poke="anim:sound", or hero / friend / lit / a chapter's own */
+function poke(el){const k=el.dataset.poke;
+  if(k==='hero'){hop();ch.heroSound()}
+  else if(k==='friend'){ch.friendHop();if(!speakN&&!det.on&&lastWord)setTimeout(()=>speak(lastWord+'!',{pitch:ch.friend.pitch,rate:1.05}).catch(()=>{}),350)}
+  else if(k==='lit'){el.classList.toggle('lit');sfx.pluck(el.classList.contains('lit')?N.G5:N.E5)}
+  else if(ch.pokes&&ch.pokes[k])ch.pokes[k](el);
+  else{const [a,s]=k.split(':');anim(el,'a-'+a);sfx[s]&&sfx[s]()}}
+svg.addEventListener('pointerdown',e=>{down=true;if(!ch||!started)return;ch.steer&&ch.steer(pt(e.clientX,e.clientY));const el=e.target.closest('[data-poke]');if(el)poke(el)});
+svg.addEventListener('pointermove',e=>{if(ch&&ch.steer&&(down||e.pointerType==='mouse'&&e.buttons))ch.steer(pt(e.clientX,e.clientY))});
+addEventListener('pointerup',()=>down=false);addEventListener('pointercancel',()=>down=false);
+const showHint=fn=>{hintFn=fn;hintEl.classList.add('on')}, hideHint=()=>{hintFn=null;hintEl.classList.remove('on')};
+
+/* --- panel --- */
+function showWord(s){playV.classList.add('say');wordEl.className='';wordEl.textContent=s.word;glossEl.textContent=s.tr+' · '+s.en;anim(wordEl,'bump')}
+function showDo(text){playV.classList.remove('say');wordEl.className='do';wordEl.textContent=text;glossEl.textContent='';anim(wordEl,'bump')}
+function dots(n,k){dotsEl.innerHTML='';for(let i=0;i<n;i++){const d=document.createElement('i');if(i<k)d.className='on';dotsEl.appendChild(d)}}
+function chip(s,softly){lastWord=s.word;const b=document.createElement('button');b.className='chip'+(softly?' soft':'');b.textContent=s.word;
+  b.onclick=()=>{if(!speakN&&!det.on)speak('— '+s.word+'!').catch(()=>{})};bag.appendChild(b)}
+function confetti(){const box=$('#confetti'),cols=['#E2483D','#F5B544','#5E9C6B','#8795C6','#F47CA8','#A99BEA','#fff'];box.innerHTML='';
+  for(let i=0;i<60;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cols[i%cols.length];
+    e.style.animationDuration=(2.4+Math.random()*2.6)+'s';e.style.animationDelay=Math.random()*1.6+'s';box.appendChild(e)}}
+const NUM=['एक','दो','तीन','चार','पाँच'], PRAISE=['शाबाश!','बहुत बढ़िया!','अरे वाह!','क्या बात है!','कमाल कर दिया!'];
+
+/* --- the building blocks a chapter is written with --- */
+/* say a word → returns how it went */
+async function sayWord(s,line){task('say');showWord(s);await say(line);return listenWord(s)}
+/* the reward beat: jingle, star, chip, and the friend repeats the word back */
+async function reward(i,s,r){
+  const helped=r==='none';
+  if(helped){sfx.soft();await say('कोई बात नहीं! '+ch.friend.who+' बोलेगा।')}
+  else{sfx.jingle(i);star();hop();burst(200,300,['#F5B544','#fff','#F47CA8'],14,90)}
+  chip(s,helped);await wait(helped?200:900);
+  ch.friendHop();await wait(350);
+  await say(s.word+'! '+s.word+'!',{pitch:ch.friend.pitch,rate:1,who:ch.friend.who});
+  if(!helped)await say(r==='match'?'बिल्कुल सही!':PRAISE[i%PRAISE.length]);
+  await wait(500);
+}
+/* wait for a touch on one of some elements; finger hint, a reminder, then a friend helps so nobody gets stuck */
+function touch(els,where,remind){els=[].concat(els);
+  return P(done=>{const hs=els.map(el=>{const h=e=>{e.stopPropagation();done(el)};el.addEventListener('pointerdown',h);return h});
+    const t1=setTimeout(()=>showHint(where),FAST?50:2400),t2=setTimeout(()=>{if(remind)speak(remind).catch(()=>{})},9000),t3=setTimeout(()=>done(null),FAST?99999:22000);
+    return()=>{els.forEach((el,i)=>el.removeEventListener('pointerdown',hs[i]));clearTimeout(t1);clearTimeout(t2);clearTimeout(t3);hideHint()}})}
+/* tap one thing n times */
+async function taps(sel,el,where,n,label,line,each,remind){task('touch:'+sel);showDo(label);dots(n,0);await say(line);
+  for(let i=0;i<n;i++){await touch(el,where,remind);dots(n,i+1);await each(i)}dots(0,0)}
+/* tap each of a set, any order */
+async function tapSet(sel,els,label,line,each,remind){task('touch:'+sel);showDo(label);dots(els.length,0);await say(line);
+  let left=els.slice(),i=0;const box=e=>{const r=e.getBoundingClientRect(),p=pt(r.left+r.width/2,r.top+r.height/2);return p};
+  while(left.length){const el=await touch(left,()=>box(left[0]),remind)||left[0];left=left.filter(x=>x!==el);dots(els.length,++i);await each(el,i-1,box(el))}dots(0,0)}
+/* blow into the mic to fill a meter */
+async function blow(line,on){task('blow');showWord({word:'फूऊऊ!',tr:'phoooo',en:'blow'});dots(4,0);
+  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);setListen(true);
+  try{await P(done=>{let acc=0,idle=0,nags=0;const need=1500,bump=v=>{acc=Math.min(need,acc+v);on(acc/need);dots(4,Math.floor(acc/need*4+.01));if(acc>=need)done()};
+    det.on=true;det.frame=(dt,loud,rms,th)=>{if(loud||rms>th*.7){bump(dt);idle=0}else idle+=dt;
+      if(idle>7500){idle=0;if(++nags>2){on(1);return done()}speak(nags===1?'ज़ोर से फूँक मारो — फूऊऊ!':'एक बार और — फूऊऊ!').catch(()=>{})}};
+    micBtn.onclick=()=>{sfx.swish();if(mic.state!=='ok')bump(need/3)};okBtn.onclick=()=>bump(need);
+    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);micStat()}
+  dots(0,0)}
+/* say the same word n times; each one does a bit more */
+async function sayN(s,n,first,nexts,each){task('say');showWord(s);dots(n,0);await say(first);
+  for(let k=1;k<=n;k++){await listenWord(s,{light:true});each(k);sfx.step(k);dots(n,k);anim(wordEl,'bump');if(k<n)await say(nexts[k-1])}
+  dots(0,0);await wait(700);sfx.jingle(5);star();hop();chip(s)}
+/* which one is it? three choices, the wrong ones gently say what they are */
+async function pick(opts,ci,label,line){task('pick');showDo(label);
+  const slots=[100,200,310].sort(()=>Math.random()-.5),y=clamp(skyTop+70,250,300);
+  const els=opts.map((o,i)=>{const el=mk('g','item cut');el.innerHTML='<g class="fb">'+o.html+'</g><circle r="38" fill="transparent"/>';el.setAttribute('transform','translate('+slots[i]+' '+y+')');itemsG.appendChild(el);
+    el.firstChild.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:450,easing:'cubic-bezier(.3,1.6,.5,1)'});return el});
+  window.__pick=els[ci];sfx.boing();
+  try{await say(line);
+    for(;;){const el=await touch(els,()=>({x:slots[ci],y}),line)||els[ci];const i=els.indexOf(el);
+      if(i===ci){sfx.bell();burst(slots[ci],y,[opts[ci].c,'#fff'],14,70);break}
+      anim(el.firstChild,'a-wig');sfx.boing();await say('यह तो '+opts[i].name+' है। '+opts[ci].name+' ढूँढो!')}
+  }finally{els.forEach(e=>e.remove());window.__pick=null}}
+/* steer and catch n things, counting in Hindi */
+async function collect({n=5,make,hi,label,line,start,doneLine}){task('collect');spawn(n,make,hi);showDo(label);dots(n,0);await say(line);
+  start&&start();itemsLive=true;lastGot=performance.now();
+  try{await P(done=>{let k=0,q=Promise.resolve();const t1=setTimeout(()=>showHint(()=>{const b=items.find(b=>b.alive)||{x:200,y:200};return{x:b.x,y:b.y}}),FAST?50:3500);
+    onGot=()=>{hideHint();sfx.count(k);const w=NUM[k];k++;dots(n,k);q=q.then(()=>say(w+'!')).catch(()=>{});if(k>=n)q.then(()=>done())};
+    return()=>{clearTimeout(t1);onGot=null;hideHint()}})}finally{clearItems()}
+  dots(0,0);await say(doneLine);await wait(700)}
+/* the ending */
+async function finale(s,r,line){confetti();sfx.win();chip(s,r==='none');star();ch.party&&ch.party();
+  const h=setInterval(()=>{hop();ch.friendHop(true)},520);
+  try{await wait(2600);await say(line)}finally{clearInterval(h)}
+  await wait(600);task('end');S.done[ch.id]=1;save();ch.after&&ch.after();$('#endSub').innerHTML=ch.endSub;
+  app.classList.remove('playing');app.classList.add('ended')}
+
+/* ================= chapters ================= */
+const CH={}, HELLO={word:'नमस्ते',tr:'namaste',en:'hello',alts:['नमस्ते','नमस्कार','namaste']};
+const STAR='<path d="M0-22L6-7 22-6 9 4 13 20 0 11-13 20-9 4-22-6-6-7z" fill="#FFD66B" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>';
+const DROP=c=>'<path d="M0-32C15-10 24 2 24 13A24 24 0 1 1-24 13C-24 2-15-10 0-32z" fill="'+c+'" stroke="#fff" stroke-width="4.500"/><ellipse cx="-9" cy="10" rx="5" ry="8" fill="#fff" opacity=".4"/>';

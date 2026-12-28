@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#C9B6F0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>बोलो कहानी</title>
+<style>
+@font-face{font-family:'Baloo 2';font-weight:400 800;font-display:swap;src:url(fonts/baloo-2-devanagari.woff2) format('woff2');unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FF}
+@font-face{font-family:'Baloo 2';font-weight:400 800;font-display:swap;src:url(fonts/baloo-2-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+2013-2014,U+2018-201D,U+2022,U+2026}
+:root{--paper:#F7ECD6;--ink:#2E2A5A;--marigold:#F5B544;--terra:#D9643A;--red:#E2483D;--leaf:#5E9C6B;--pink:#F47CA8;--lav:#A99BEA}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#2E2A5A;overflow:hidden;overscroll-behavior:none}
+body{font-family:"Baloo 2","Kohinoor Devanagari","Noto Sans Devanagari",system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font-family:inherit;color:inherit;cursor:pointer}
+#app{position:relative;height:100vh;height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;background:#F7C6DD;overflow:hidden}
+#scene{position:relative;flex:1;min-height:0;touch-action:none}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.cut{filter:drop-shadow(0 2.5px 0 rgba(70,45,20,.16))}
+#grain{position:absolute;inset:0;pointer-events:none;z-index:30;opacity:.22;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .9 -.25'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* home: pick a story */
+#home{position:absolute;inset:0;z-index:12;display:none;flex-direction:column;align-items:center;
+  background:linear-gradient(#C9B6F0,#F6C3DC 55%,#FDE6C6);padding:calc(22px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom));overflow:auto}
+.home #home{display:flex}
+#home h1{font-size:44px;line-height:1;margin:6px 0 0;color:#fff;font-weight:800;text-shadow:0 3px 0 rgba(120,80,160,.35)}
+#home .tag{font-size:19px;font-weight:600;margin:6px 0 16px;color:var(--ink)}
+.card{width:100%;display:flex;align-items:center;gap:14px;text-align:left;border:0;border-radius:24px;background:var(--paper);padding:10px;margin-bottom:12px;
+  box-shadow:0 5px 0 rgba(120,80,160,.28)}
+.card:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(120,80,160,.28)}
+.card svg{width:118px;height:92px;border-radius:17px;flex:none;display:block}
+.card b{display:block;font-size:24px;line-height:1.15;font-weight:800;color:var(--terra)}
+.card span{display:block;font-size:16px;font-weight:500;margin-top:2px}
+.card em{font-style:normal;margin-left:auto;margin-right:8px;font-size:30px;color:var(--marigold);opacity:0}
+.card.done em{opacity:1}
+#home .note{margin-top:auto}
+
+.round{position:absolute;top:calc(8px + env(safe-area-inset-top));z-index:13;width:40px;height:40px;border-radius:50%;border:0;
+  background:var(--paper);box-shadow:0 2px 0 rgba(70,45,20,.2);display:grid;place-items:center;padding:0}
+.round svg{width:21px;height:21px}
+#homeBtn{left:10px}.home #homeBtn{display:none}
+#gear{right:10px}
+#bag{position:absolute;top:calc(11px + env(safe-area-inset-top));left:58px;right:58px;display:flex;flex-wrap:wrap;gap:6px;z-index:3;pointer-events:none}
+.chip{pointer-events:auto;font-weight:700;font-size:17px;line-height:1;padding:8px 11px 6px;border-radius:999px;background:var(--paper);
+  box-shadow:0 2px 0 rgba(70,45,20,.2);animation:pop .55s cubic-bezier(.3,1.6,.5,1) both;border:0}
+.chip.soft{opacity:.7}
+#bigstar{position:absolute;left:50%;top:38%;width:150px;height:150px;margin:-75px;z-index:4;pointer-events:none;opacity:0}
+#bigstar.go{animation:star 1.25s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes star{0%{opacity:0;transform:scale(.1) rotate(-60deg)}30%{opacity:1;transform:scale(1.1) rotate(8deg)}70%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:0;transform:scale(.3) translateY(-260px)}}
+
+#panel{position:relative;z-index:5;background:var(--paper);border-radius:26px 26px 0 0;margin-top:-22px;
+  padding:16px 20px calc(16px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 -3px 0 rgba(70,45,20,.12);
+  height:clamp(250px,37vh,304px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.view{display:none;flex-direction:column;align-items:center;width:100%}
+.playing .v-play,.ended .v-end,.help .v-help{display:flex}
+.help .v-play{display:none}
+h1{font-size:clamp(30px,5vh,40px);line-height:1.15;margin:0;color:var(--terra);font-weight:800}
+.sub{font-size:19px;line-height:1.35;margin:6px 0 12px;font-weight:500}
+.note{font:500 12px/1.4 "Baloo 2",system-ui,sans-serif;opacity:.62;margin:10px 0 0;max-width:330px;text-align:center}
+.pill{font:800 20px/1 "Baloo 2",system-ui,sans-serif;border:0;border-radius:999px;background:var(--marigold);padding:14px 26px 12px;box-shadow:0 5px 0 #D28E22}
+.pill:active{transform:translateY(3px);box-shadow:0 2px 0 #D28E22}
+.pill.ghost{background:#E6D8BC;box-shadow:0 5px 0 #CDBE9F}
+.pill.ghost:active{box-shadow:0 2px 0 #CDBE9F}
+#line{font-size:clamp(17px,2.6vh,21px);line-height:1.3;font-weight:500;min-height:2.6em;display:flex;align-items:center;justify-content:center;margin:0;padding:0 34px}
+#word{font-size:clamp(44px,7.4vh,62px);line-height:1.1;font-weight:800;color:var(--terra);margin:0}
+#word.do{font-size:clamp(26px,4.2vh,34px);line-height:1.25;margin:6px 0 4px}
+#word.bump{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+#gloss{font:600 13px/1 "Baloo 2",system-ui,sans-serif;letter-spacing:.04em;opacity:.5;margin:2px 0 8px;min-height:13px}
+#dots{display:flex;gap:9px;margin:4px 0 8px}
+#dots i{width:17px;height:17px;border-radius:50%;background:#E6D8BC;transition:background .25s,transform .25s}
+#dots i.on{background:var(--terra);transform:scale(1.2)}
+.micwrap{position:relative;width:clamp(58px,9vh,74px);aspect-ratio:1;display:none}
+.say .micwrap{display:block}
+#ring{position:absolute;inset:0;border-radius:50%;background:var(--marigold);opacity:0;transition:opacity .3s}
+#mic{position:absolute;inset:6px;border-radius:50%;border:0;background:#E6D8BC;display:grid;place-items:center;transition:background .3s;padding:0}
+#mic svg{width:42%;height:42%}
+.listening #mic{background:var(--marigold)}
+.listening #ring{opacity:.38}
+.listening .micwrap{animation:nudge 1.5s ease-in-out infinite}
+#turn{font-size:16px;font-weight:700;margin:5px 0 0;opacity:0;transition:opacity .3s;color:var(--terra);min-height:22px}
+.listening #turn{opacity:1}
+.v-help h2{font:800 21px/1.2 "Baloo 2",system-ui,sans-serif;margin:0 0 4px;color:var(--terra)}
+.v-help p{font:500 14px/1.4 "Baloo 2",system-ui,sans-serif;margin:0 0 12px;max-width:340px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.v-help .pill,.v-end .pill{font-size:17px;padding:13px 20px 11px}
+#ok{position:absolute;right:14px;top:14px;width:42px;height:42px;border-radius:50%;border:2.5px solid #D9CBAE;background:none;color:#B5A583;display:none;place-items:center;padding:0}
+#ok svg{width:22px;height:22px}
+.listening #ok{display:grid}
+#ok.heard{border-color:var(--leaf);color:#fff;background:var(--leaf);animation:nudge .9s ease-in-out infinite}
+#ok:active{transform:scale(.92)}
+#toast{position:absolute;left:12px;right:12px;bottom:calc(100% + 10px);background:var(--ink);color:#fff;border-radius:14px;
+  font:500 13px/1.35 "Baloo 2",system-ui,sans-serif;padding:9px 14px;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+#toast.on{opacity:.94;transform:none}
+
+#sheet{position:absolute;inset:0;z-index:40;background:rgba(46,42,90,.45);display:none;align-items:flex-end}
+#sheet.on{display:flex}
+#sheet .card2{width:100%;background:var(--paper);border-radius:26px 26px 0 0;padding:20px 22px calc(22px + env(safe-area-inset-bottom));font:500 15px/1.4 "Baloo 2",system-ui,sans-serif}
+#sheet h2{font:800 20px/1 "Baloo 2",system-ui,sans-serif;margin:0 0 14px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1.5px solid #E6D8BC}
+.set small{display:block;opacity:.6;font-size:12px;line-height:1.3}
+.seg{display:flex;background:#E6D8BC;border-radius:999px;padding:3px;flex:none}
+.seg button{border:0;background:none;font:700 13px/1 "Baloo 2",system-ui,sans-serif;padding:8px 12px 7px;border-radius:999px}
+.seg button.on{background:var(--ink);color:#fff}
+#meter{height:10px;border-radius:5px;background:#E6D8BC;overflow:hidden;width:120px;position:relative;flex:none}
+#meter b{position:absolute;inset:0;background:var(--leaf);transform-origin:0 50%;transform:scaleX(0)}
+#meter u{position:absolute;top:0;bottom:0;width:2px;background:var(--terra)}
+#sheet .pill{font-size:16px;padding:12px 20px 10px;margin-top:14px}
+
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+
+/* shared scene behaviour */
+[data-poke],.fb{transform-box:fill-box;transform-origin:50% 50%}
+[data-poke],#kite,#spool,.item,.bud,#gate,#rcloud{cursor:pointer}
+.a-spin{animation:spin .9s cubic-bezier(.3,.6,.3,1)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.a-squish{animation:squish .5s ease-out}
+@keyframes squish{30%{transform:scale(1.18,.8)}60%{transform:scale(.92,1.1)}}
+.a-wig{animation:wig .5s ease-in-out}
+@keyframes wig{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.a-hop{animation:hop .26s ease-out 2 alternate}
+@keyframes hop{to{transform:translateY(-12px)}}
+.a-flap{animation:flap .16s ease-in-out 5 alternate}
+.a-shake{animation:shake .3s ease-in-out}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes flap{from{transform:skewX(-4deg)}to{transform:skewX(-22deg) scaleY(.94)}}
+.win{transition:fill .2s}.win.lit{fill:#FFE08A}
+.lid{transform-box:fill-box;transform-origin:50% 50%;animation:blink 4.6s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.ear{transform-box:fill-box}
+.flut{transform-box:fill-box;transform-origin:50% 50%;animation:flut .28s ease-in-out infinite alternate}
+@keyframes flut{to{transform:scaleX(.35)}}
+#hint{pointer-events:none;opacity:0;transition:opacity .3s}
+#hint.on{opacity:1}
+#confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+#confetti i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+/* kite world */
+.cloth{transform-box:fill-box;transform-origin:50% 0}
+.breeze .cloth{animation:flap .45s ease-in-out infinite alternate}
+.sunray{stroke:#F5B544;stroke-width:5;stroke-linecap:round}
+.cloud{animation:drift 60s linear infinite}
+.c2{animation-duration:85s;animation-delay:-30s}
+.s-wind .cloud{animation-duration:18s}
+@keyframes drift{from{transform:translateX(-140px)}to{transform:translateX(520px)}}
+.gust{opacity:0;stroke-dasharray:70 520;stroke-dashoffset:590}
+.s-wind .gust{opacity:.85;animation:gust 2.2s linear infinite}
+.s-wind .g2{animation-delay:.7s}.s-wind .g3{animation-delay:1.3s}
+@keyframes gust{to{stroke-dashoffset:0}}
+#kite{opacity:0;transition:opacity .5s}
+.s-kite #kite{opacity:1}
+#kite .tip{fill:#EFE0BD;transition:fill .6s}
+#kite .bow{fill:#E9D9B4;transition:fill .6s}
+.s-red #kite .tip,.s-red #kite .bow{fill:var(--marigold)}
+#tail{transform-origin:0 44px;animation:wag 1.4s ease-in-out infinite}
+.s-wind #tail{animation-duration:.5s}
+@keyframes wag{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+#pot,#spool{opacity:0;transition:opacity .3s}
+.s-pot #pot,.s-spool #spool{opacity:1}
+.s-pot #pot .fb{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+#string{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .9s ease-out}
+.s-string #string{stroke-dashoffset:0}
+.ear.l{transform-origin:100% 50%}.ear.r{transform-origin:0 50%}
+
+/* unicorn world */
+.arc{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1)}
+.s-rb0 .a0,.s-rb1 .a1,.s-rb2 .a2{stroke-dashoffset:0}
+#rcloud .slide{transform:translateX(-330px);transition:transform 1.8s cubic-bezier(.3,.8,.3,1)}
+.s-cloud #rcloud .slide{transform:none}
+.s-gone #rcloud .slide{transform:translateX(-330px)}
+#tara .ear{transform-origin:50% 100%}
+.s-glow #horn{animation:glow .9s ease-in-out infinite alternate}
+@keyframes glow{from{filter:drop-shadow(0 0 2px #fff)}to{filter:drop-shadow(0 0 10px #FFE98A) drop-shadow(0 0 18px #fff)}}
+
+/* princess world */
+.leaf{transform-box:fill-box;transition:transform 1.1s cubic-bezier(.5,0,.3,1)}
+.leaf.l{transform-origin:0 50%}.leaf.r{transform-origin:100% 50%}
+.s-open .leaf{transform:scaleX(.08)}
+.s-open #gate{pointer-events:none}
+.knobs{transition:opacity .3s}.s-open .knobs{opacity:0}
+#gate{transform-box:fill-box}
+#pri{opacity:0;transition:opacity .4s}.s-open #pri{opacity:1}
+#crown{opacity:0;transform:translateY(-240px) rotate(-30deg);transform-box:fill-box;transform-origin:50% 50%;transition:transform 1.1s cubic-bezier(.3,1.4,.5,1),opacity .3s}
+.s-crown #crown{opacity:1;transform:none}
+.gem{opacity:0;transition:opacity .2s}
+.s-gem0 .g0,.s-gem1 .g1,.s-gem2 .g2{opacity:1}
+.bud{opacity:0;transition:opacity .5s}.s-buds .bud{opacity:1}
+.pet{transform:scale(0);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.bud.on .pet{transform:scale(1.25)}
+.bud.on .closed{opacity:0}
+#bal,#wand{opacity:0;transition:opacity .3s}
+.s-bal #bal,.s-wand #wand{opacity:1}
+</style>
+</head>
+<body>
+<div id="app" class="home">
+  <div id="home">
+    <h1>बोलो कहानी</h1>
+    <p class="tag">कौन सी कहानी खेलें?</p>
+    <div id="cards"></div>
+    <p class="note">For grown-ups: a story turns on the microphone and sound. She talks, taps and blows to move it along. The small ✓ is yours: tap it when she has said the word. Settings are top right.</p>
+  </div>
+  <div id="scene">
+    <svg id="stage" viewBox="0 0 400 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g id="world"></g>
+      <g id="items"></g>
+      <g id="fx" pointer-events="none"></g>
+      <g id="hint"><circle r="24" fill="none" stroke="#fff" stroke-width="4" opacity=".9"/>
+        <g transform="translate(6 16) rotate(-18)"><rect x="-6" y="-22" width="12" height="30" rx="6" fill="#FFF7E3" stroke="#2E2A5A" stroke-width="2.2"/><rect x="-14" y="0" width="28" height="24" rx="10" fill="#FFF7E3" stroke="#2E2A5A" stroke-width="2.2"/></g></g>
+    </svg>
+    <div id="confetti"></div>
+    <svg id="bigstar" viewBox="-50 -50 100 100"><path d="M0-44L12-14 44-12 19 8 28 40 0 22-28 40-19 8-44-12-12-14z" fill="#F5B544" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>
+    <div id="bag"></div>
+  </div>
+  <button id="homeBtn" class="round" aria-label="कहानियाँ"><svg viewBox="0 0 24 24" fill="#2E2A5A"><path d="M12 3.200l9 7.800h-2.600v8.800h-4.600v-5.600h-3.600v5.600H5.600V11H3z"/></svg></button>
+  <button id="gear" class="round" aria-label="For grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A5A" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button>
+
+  <div id="panel">
+    <div id="toast"></div>
+    <div class="view v-play">
+      <p id="line"></p><p id="word"></p><p id="gloss"></p><div id="dots"></div>
+      <div class="micwrap"><div id="ring"></div>
+        <button id="mic" aria-label="बोलो"><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A5A" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#2E2A5A"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></button>
+      </div>
+      <p id="turn">अब तुम बोलो!</p>
+      <button id="ok" aria-label="She said it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>
+    </div>
+    <div class="view v-help">
+      <h2 id="helpT"></h2><p id="helpB"></p>
+      <div class="row"><button class="pill" id="helpRetry">Try the mic again</button><button class="pill ghost" id="helpTaps">Play with taps</button></div>
+    </div>
+    <div class="view v-end">
+      <h1>शाबाश!</h1>
+      <p class="sub" id="endSub"></p>
+      <div class="row"><button class="pill" id="replay">फिर से</button><button class="pill ghost" id="more">और कहानियाँ</button></div>
+    </div>
+  </div>
+
+  <div id="sheet"><div class="card2">
+    <h2>For grown-ups</h2>
+    <div class="set"><div>Microphone<small id="micStat">Not started yet</small></div><div id="meter"><b></b><u></u></div></div>
+    <div class="set"><div>Mic sensitivity<small>Raise it if she speaks softly; lower it in a noisy room.</small></div>
+      <div class="seg" id="segSens"><button data-v="1.5">Low</button><button data-v="1">Normal</button><button data-v="0.65">High</button></div></div>
+    <div class="set"><div>Music<small>Pauses by itself while the mic is listening.</small></div>
+      <div class="seg" id="segMusic"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="set"><div>Who decides she said it<small id="recNote">Any try: any spoken attempt counts. You: only your ✓ counts. Word check (beta): the phone tries to recognise the Hindi word. Your ✓ always works.</small></div>
+      <div class="seg" id="segJudge"><button data-v="any">Any try</button><button data-v="parent">You ✓</button><button data-v="word">Word</button></div></div>
+    <div class="set"><div>Narrator voice<small id="voiceStat">Checking…</small></div></div>
+    <div class="row"><button class="pill ghost" id="micRetest">Restart mic</button><button class="pill" id="sheetClose">Done</button></div>
+  </div></div>
+  <div id="grain"></div>
+</div>
+
+<script src="app.js"></script>
+<script src="chapters/unicorn.js"></script>
+<script src="chapters/princess.js"></script>
+<script src="chapters/kite.js"></script>
+<script src="run.js"></script>
+</body>
+</html>
