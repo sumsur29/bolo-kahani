@@ -183,21 +183,23 @@ h1{font-size:clamp(30px,5vh,40px);line-height:1.15;margin:0;color:var(--terra);f
 #tsh{transition:opacity .3s}
 
 /* princess world */
-.leaf{transform-box:fill-box;transition:transform 1.1s cubic-bezier(.5,0,.3,1)}
+.leaf{transform-box:fill-box;transition:transform 1.1s cubic-bezier(.5,0,.3,1),opacity .3s 1s}
 .leaf.l{transform-origin:0 50%}.leaf.r{transform-origin:100% 50%}
-.s-open .leaf{transform:scaleX(.08)}
+.s-open .leaf{transform:scaleX(.05);opacity:0}
 .s-open #gate{pointer-events:none}
 .knobs{transition:opacity .3s}.s-open .knobs{opacity:0}
 #gate{transform-box:fill-box}
 #pri{opacity:0;transition:opacity .4s}.s-open #pri{opacity:1}
+#pri image,#kite image{transition:opacity .2s}
+#qsh{transition:opacity .4s}
 #crown{opacity:0;transform:translateY(-240px) rotate(-30deg);transform-box:fill-box;transform-origin:50% 50%;transition:transform 1.1s cubic-bezier(.3,1.4,.5,1),opacity .3s}
 .s-crown #crown{opacity:1;transform:none}
 .gem{opacity:0;transition:opacity .2s}
 .s-gem0 .g0,.s-gem1 .g1,.s-gem2 .g2{opacity:1}
 .bud{opacity:0;transition:opacity .5s}.s-buds .bud{opacity:1}
 .pet{transform:scale(0);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
-.bud.on .pet{transform:scale(1.25)}
-.bud.on .closed{opacity:0}
+.bud.on .pet{transform:scale(1)}
+.budA{transition:opacity .25s}.bud.on .budA{opacity:0}
 #bal,#wand{opacity:0;transition:opacity .3s}
 .s-bal #bal,.s-wand #wand{opacity:1}
 </style>
