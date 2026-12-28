@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='4';
+const BUILD='5';
 const FAST=/[?&]fast/.test(location.search);            // test hook: skips narration time
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], app=$('#app'), svg=$('#stage'), world=$('#world'), itemsG=$('#items'), NS='http://www.w3.org/2000/svg';
 const bag=$('#bag'), micBtn=$('#mic'), okBtn=$('#ok'), ring=$('#ring'), lineEl=$('#line'), wordEl=$('#word'), glossEl=$('#gloss'), dotsEl=$('#dots'), turnEl=$('#turn'), playV=$('.v-play'), hintEl=$('#hint');
@@ -128,6 +128,7 @@ async function speak(text,o={}){
 async function say(text,o){lineEl.textContent=(o&&o.who?o.who+': ':'')+text;await speak(text,o)}
 
 /* ================= microphone ================= */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recBroken=false;
 const mic={state:'none',stream:null,track:null,err:''};
 let analyser=null,buf=null,floor=.012,lvl=0,thNow=.03,zeroMs=0,zeroTold=false;
 const det={on:false,frame:null,relax:1};
@@ -155,7 +156,8 @@ async function micLost(){if(lostBusy)return;lostBusy=true;mic.state='lost';micSt
   micStat()}
 function micStat(){
   $('#micStat').textContent={none:'Not started yet',ok:'Listening normally',tap:'Off — playing with taps',lost:'Reconnecting…',insecure:'Needs an https address',blocked:'Blocked in the browser',nomic:'No microphone found',busy:'In use by another app',error:'Did not start ('+mic.err+')'}[mic.state];
-  turnEl.textContent=mic.state==='ok'?'अब तुम बोलो!':'बोलो, फिर बटन दबाओ!'}
+  turnEl.textContent=mic.state==='ok'?'अब तुम बोलो!':'बोलो, फिर बटन दबाओ!';
+  const rn=$('#recNote');if(rn&&S.judge==='word'&&(!SR||recBroken))rn.textContent='Word check is not available here (iPhone home-screen apps and some browsers do not offer it). Running as “any try”. Open the link in Safari or Chrome for real word checking, or use “You ✓”.'}
 const threshold=()=>Math.min(.3,Math.max(.012,Math.max(.03,floor*3.2)*det.relax*S.sens));
 const HELP={
   insecure:['Microphone needs https','This page is not on a secure address, so the browser will not offer the mic. Open the deployed https link instead. You can still play by tapping.'],
@@ -175,7 +177,6 @@ function toast(msg,ms=4500){const t=$('#toast');t.textContent=msg;t.classList.ad
 /* ---- did she say the word? ----
    'word' (default): the phone's Hindi recogniser has to hear the word itself; what it heard is shown on screen.
    'any': any spoken try, but long enough for the word.  'parent': only the grown-up's tick.  The tick always works. */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recBroken=false;
 const useSR=()=>S.judge==='word'&&!!SR&&!recBroken&&mic.state==='ok';
 const norm=s=>s.toLowerCase().normalize('NFC').replace(/[\s.,!?।\u200c\u200d\u093c]/g,'');
 function lev(a,b){const m=a.length,n=b.length;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
@@ -198,7 +199,7 @@ function hearSR(s,ms){
     okBtn.onclick=()=>fin('ok');micBtn.onclick=()=>fin('poke');det.on=true;det.frame=null;start();
     return()=>{live=false;clearTimeout(stopT);det.on=false;okBtn.onclick=micBtn.onclick=null;okBtn.classList.remove('heard');if(r){try{r.onend=null;r.abort()}catch(e){}}rec=null}})}
 /* no recogniser: listen for a voice that lasts about as long as the word */
-const voiceNeed=s=>clamp(150+115*((s.tr.match(/[aeiou]+/g)||[1]).length),250,520);
+const voiceNeed=s=>clamp(130+50*((s.tr.match(/[aeiou]+/g)||[1]).length),180,300);
 function hear({ms,s,allowSoft}){
   return P(done=>{let heat=0,top=0,soft=0,gap=0,left=ms;const need=voiceNeed(s);
     det.on=true;det.frame=(dt,loud,rms,th)=>{left-=dt;
@@ -207,7 +208,6 @@ function hear({ms,s,allowSoft}){
       if(heat>=need){
         if(S.judge==='parent'&&mic.state==='ok'){heat=top=0;left=Math.max(left,6000);okBtn.classList.add('heard');return}   // she spoke: nudge the grown-up to confirm
         return done('voice')}
-      if(top>110&&gap>650&&S.judge!=='parent')return done('short');            // "ba" for "baadal"
       if(allowSoft&&soft>1100&&top<60)return done('soft');
       if(left<=0)done('timeout')};
     okBtn.onclick=()=>done('ok');
@@ -225,10 +225,8 @@ async function listenWord(s){
   try{
     while(!res){
       let r;
-      await wait(420);
-      if(useSR()){closeMic();setListen(true);try{r=(await hearSR(s,9000)).r}finally{setListen(false)}}
-      else{await needMic();quiet(260);setListen(true);try{r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}finally{setListen(false);closeMic()}}
-      await wait(280);
+      if(useSR()){await wait(420);closeMic();setListen(true);try{r=(await hearSR(s,9000)).r}finally{setListen(false)}await wait(280)}
+      else{await needMic();await wait(200);setListen(true);try{r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}finally{setListen(false)}await wait(150)}
       if(r==='ok'||r==='match')res='match';
       else if(r==='voice'||r==='tap')res=r;
       else if(r==='error')continue;
@@ -347,13 +345,13 @@ async function tapSet(sel,els,label,line,each,remind){task('touch:'+sel);showDo(
   while(left.length){const el=await touch(left,()=>box(left[0]),remind)||left[0];left=left.filter(x=>x!==el);dots(els.length,++i);await each(el,i-1,box(el))}dots(0,0)}
 /* blow into the mic to fill a meter */
 async function blow(line,on){task('blow');showWord({word:'फूऊऊ!',tr:'phoooo',en:'blow'});dots(4,0);
-  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);await wait(350);await needMic();quiet(260);setListen(true);
+  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);await needMic();await wait(200);setListen(true);
   try{await P(done=>{let acc=0,idle=0,nags=0;const need=1500,bump=v=>{acc=Math.min(need,acc+v);on(acc/need);dots(4,Math.floor(acc/need*4+.01));if(acc>=need)done()};
     det.on=true;det.frame=(dt,loud,rms,th)=>{if(loud||rms>th*.7){bump(dt);idle=0}else idle+=dt;
       if(idle>7500){idle=0;if(++nags>2){on(1);return done()}speak(nags===1?'ज़ोर से फूँक मारो — फूऊऊ!':'एक बार और — फूऊऊ!').catch(()=>{})}};
     micBtn.onclick=()=>{sfx.swish();if(mic.state!=='ok')bump(need/3)};okBtn.onclick=()=>bump(need);
-    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);closeMic();micStat()}
-  await wait(280);
+    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);if(useSR())closeMic();micStat()}
+  await wait(200);
   dots(0,0)}
 /* say the same word n times; each one does a bit more */
 async function sayN(s,n,first,nexts,each){task('say');showWord(s);dots(n,0);await say(first);

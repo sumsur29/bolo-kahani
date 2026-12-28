@@ -8,7 +8,7 @@ async function story(id){
   app.className='playing';measure();mix();task('mic');
   /* microphone, done properly: say why it failed, let them retry, or play by tap */
   if(mic.state!=='ok'&&mic.state!=='tap'){
-    for(;;){const me=++run;const ok=await openMic();if(me!==run)throw CANCEL;if(ok){closeMic();break}
+    for(;;){const me=++run;const ok=await openMic();if(me!==run)throw CANCEL;if(ok){if(useSR())closeMic();break}
       const k=await help(mic.state);if(k==='taps'){mic.state='tap';micStat();break}}
   }
   await wait(500);
@@ -19,7 +19,7 @@ async function story(id){
     const r=await listenWord(HELLO);
     if(r==='none'&&lastSilent&&mic.state==='ok'){const k=await help('silent');
       if(k==='taps'){mic.state='tap';micStat();break}
-      await openMic();if(mic.state!=='ok'){mic.state='tap';micStat();break}closeMic();continue}
+      await openMic();if(mic.state!=='ok'){mic.state='tap';micStat();break}if(useSR())closeMic();continue}
     break;
   }
   sfx.jingle(0);hop();c.heroSound();await say(c.hero.reply,{v:c.hero.v,who:c.hero.who});
