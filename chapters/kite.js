@@ -70,7 +70,7 @@ CH.kite=(()=>{
       w.add('s-pot');sfx.boing();await reward(2,W.red,r);
       await taps('#kite',el.kite,kp,3,'पतंग पर रंग लगाओ!','लाल रंग आ गया! अब पतंग को छुओ, और रंग भरो।',async i=>{
         $('#kiteR').style.opacity=[.4,.75,1][i];
-        sfx.splat();burst(K.sx,K.sy,['#E0564F','#F5B5BD'],10,44);sfx.count(i);await say(NUM[i]+'!')},'पतंग को छुओ!');
+        sfx.splat();burst(K.sx,K.sy,['#E0564F','#F5B5BD'],10,44);sfx.count(i);await say(COUNT[i])},'पतंग को छुओ!');
       w.add('s-red');hop();await say('लाल पतंग! कितनी सुंदर!');await wait(900);
       r=await sayWord(W.thread,'पतंग को धागा चाहिए। बोलो — धागा!');
       w.add('s-spool');SP.tx=246;sfx.roll();await reward(3,W.thread,r);

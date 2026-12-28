@@ -73,19 +73,19 @@ CH.pri=(()=>{
     async play(){
       const w=world.classList;let r;
       await taps('#gate',$('#gate'),()=>({x:200,y:340}),3,'दरवाज़ा खटखटाओ!','पर दरवाज़ा तो बंद है। दरवाज़ा खटखटाओ!',
-        async i=>{sfx.knock();anim($('#gate'),'a-shake');await say(['ठक!','ठक, ठक!','ठक, ठक, ठक!'][i])},'दरवाज़े को छुओ!');
+        async i=>{sfx.knock();anim($('#gate'),'a-shake');await say(['ठक, ठक!','ठक, ठक, ठक!','ठक, ठक, ठक, ठक!'][i])},'दरवाज़े को छुओ!');
       r=await sayWord(W.open,'कोई नहीं आया? ज़ोर से बोलो — खोलो!');
       w.add('s-open');sfx.creak();await wait(900);out=true;Q.tx=200;Q.ty=470;Q.ts=1.05;await reward(1,W.open,r);
       hop();sfx.twirl();await say('यह रही राजकुमारी मीठी!');await wait(800);
       r=await sayWord(W.crown,'अरे! मीठी का ताज कहाँ गया? ताज को बुलाओ। बोलो — ताज!');
       w.add('s-crown');sfx.magic();await reward(2,W.crown,r);
       await taps('#pri',$('#pri'),()=>({x:Q.x,y:Q.y-104}),3,'ताज को चमकाओ!','ताज आ गया! ताज को छुओ, और उसे चमकाओ।',
-        async i=>{sfx.count(i);sfx.magic();burst(Q.x+(i-1)*14,Q.y-108,['#FFE98A','#fff','#F5B5C8'],12,44);await say(NUM[i]+'!')},'ताज को छुओ!');
+        async i=>{sfx.count(i);sfx.magic();burst(Q.x+(i-1)*14,Q.y-108,['#FFE98A','#fff','#F5B5C8'],12,44);await say(COUNT[i])},'ताज को छुओ!');
       hop();await say('कितना चमकीला ताज!');await wait(800);
       r=await sayWord(W.flower,'दावत के लिए फूल चाहिए। पर बाग़ में फूल नहीं खिले। बोलो — फूल!');
       w.add('s-buds');sfx.magic();await reward(3,W.flower,r);
       await tapSet('.bud:not(.on)',$$('.bud'),'कलियों को छुओ!','कलियाँ आ गईं! हर कली को छुओ, और फूल खिलाओ।',
-        async(e,i,p)=>{e.classList.add('on');sfx.pluck(PENTA[i]);burst(p.x,p.y,['#F47CA8','#FFD66B','#fff'],8,34);await say(NUM[i]+'!')},'कली को छुओ!');
+        async(e,i,p)=>{e.classList.add('on');sfx.pluck(PENTA[i]);burst(p.x,p.y,['#F47CA8','#FFD66B','#fff'],8,34);await say(COUNT[i])},'कली को छुओ!');
       await say('पाँच फूल खिल गए!');await wait(800);
       r=await sayWord(W.balloon,'दावत में गुब्बारा भी चाहिए! बोलो — गुब्बारा!');
       w.add('s-bal');sfx.boing();await reward(4,W.balloon,r);

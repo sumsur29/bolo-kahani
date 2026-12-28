@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='3';
+const BUILD='4';
 const FAST=/[?&]fast/.test(location.search);            // test hook: skips narration time
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], app=$('#app'), svg=$('#stage'), world=$('#world'), itemsG=$('#items'), NS='http://www.w3.org/2000/svg';
 const bag=$('#bag'), micBtn=$('#mic'), okBtn=$('#ok'), ring=$('#ring'), lineEl=$('#line'), wordEl=$('#word'), glossEl=$('#gloss'), dotsEl=$('#dots'), turnEl=$('#turn'), playV=$('.v-play'), hintEl=$('#hint');
@@ -83,8 +83,8 @@ function musicStart(){if(mTimer||!ac)return;mNext=ac.currentTime+.1;
       if(mStep%8===0)tone({f:mStep%32===8?N.G2:N.C3,t,d:1.8,v:.2,a:.05,dest:musicG});
       if(mStep%4===2)hiss({ft:'highpass',ff:5000,t,d:.05,v:.03,dest:musicG});
       mNext+=BEAT;mStep=(mStep+1)%32}},90)}
-let speakN=0, listeningUI=false;
-function mix(){if(!ac)return;const v=!S.music?0:listeningUI?0:app.classList.contains('home')?.3:speakN?.22:.6;
+let speakN=0, listeningUI=false, inTurn=false;
+function mix(){if(!ac)return;const v=!S.music?0:(listeningUI||inTurn)?0:app.classList.contains('home')?.3:speakN?.22:.6;
   musicG.gain.cancelScheduledValues(ac.currentTime);musicG.gain.setTargetAtTime(v,ac.currentTime,listeningUI?.04:.2)}
 
 /* ================= narrator =================
@@ -217,14 +217,18 @@ const needMic=async()=>{if(mic.state==='ok'&&!analyser)await openMic()};
 function setListen(on){listeningUI=on;app.classList.toggle('listening',on);mix()}
 /* a full "say this word" turn: checks it, models it again, and never dead-ends */
 let lastSilent=false;
+/* The mic is closed whenever the game is talking: an open mic makes phones switch to "call" audio, which muffles
+   the voice. So each turn is: voice ends → short gap → mic opens → she speaks → mic closes → short gap → voice. */
 async function listenWord(s){
   window.__words&&window.__words.add(s.word);
-  setListen(true);det.relax=1;let res=null,misses=0,quietMisses=0,softUsed=false;showHeard('');
+  det.relax=1;let res=null,misses=0,quietMisses=0,softUsed=false;showHeard('');inTurn=true;mix();
   try{
     while(!res){
       let r;
-      if(useSR()){closeMic();r=(await hearSR(s,9000)).r}                       // hand the mic to the recogniser
-      else{await needMic();r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}
+      await wait(420);
+      if(useSR()){closeMic();setListen(true);try{r=(await hearSR(s,9000)).r}finally{setListen(false)}}
+      else{await needMic();quiet(260);setListen(true);try{r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}finally{setListen(false);closeMic()}}
+      await wait(280);
       if(r==='ok'||r==='match')res='match';
       else if(r==='voice'||r==='tap')res=r;
       else if(r==='error')continue;
@@ -236,7 +240,7 @@ async function listenWord(s){
         else if(misses===1)await say('मेरे साथ बोलो… — '+s.word+'!');
         else await say('एक बार और, ज़ोर से — '+s.word+'!')}
     }
-  }finally{setListen(false);det.relax=1;showHeard('')}
+  }finally{setListen(false);inTurn=false;det.relax=1;showHeard('');mix()}
   lastSilent=!res&&quietMisses>=3;
   return res||'none';
 }
@@ -295,7 +299,7 @@ function tick(t){
 /* everything in a scene answers a poke: data-poke="anim:sound", or hero / friend / lit / a chapter's own */
 function poke(el){const k=el.dataset.poke;
   if(k==='hero'){hop();ch.heroSound()}
-  else if(k==='friend'){ch.friendHop();if(!speakN&&!det.on&&lastWord)setTimeout(()=>speak(lastWord+'!',{v:ch.friend.v}).catch(()=>{}),350)}
+  else if(k==='friend'){ch.friendHop();if(!speakN&&!det.on&&lastWord)setTimeout(()=>speak(lastWord+'! '+lastWord+'!',{v:ch.friend.v}).catch(()=>{}),350)}
   else if(k==='lit'){el.classList.toggle('lit');sfx.pluck(el.classList.contains('lit')?N.G5:N.E5)}
   else if(ch.pokes&&ch.pokes[k])ch.pokes[k](el);
   else{const [a,s]=k.split(':');anim(el,'a-'+a);sfx[s]&&sfx[s]()}}
@@ -309,11 +313,11 @@ function showWord(s){playV.classList.add('say');wordEl.className='';wordEl.textC
 function showDo(text){playV.classList.remove('say');wordEl.className='do';wordEl.textContent=text;glossEl.textContent='';anim(wordEl,'bump')}
 function dots(n,k){dotsEl.innerHTML='';for(let i=0;i<n;i++){const d=document.createElement('i');if(i<k)d.className='on';dotsEl.appendChild(d)}}
 function chip(s,softly){lastWord=s.word;const b=document.createElement('button');b.className='chip'+(softly?' soft':'');b.textContent=s.word;
-  b.onclick=()=>{if(!speakN&&!det.on)speak(s.word+'!').catch(()=>{})};bag.appendChild(b)}
+  b.onclick=()=>{if(!speakN&&!det.on)speak('बोलो — '+s.word+'!').catch(()=>{})};bag.appendChild(b)}
 function confetti(){const box=$('#confetti'),cols=['#E2483D','#F5B544','#5E9C6B','#8795C6','#F47CA8','#A99BEA','#fff'];box.innerHTML='';
   for(let i=0;i<60;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cols[i%cols.length];
     e.style.animationDuration=(2.4+Math.random()*2.6)+'s';e.style.animationDelay=Math.random()*1.6+'s';box.appendChild(e)}}
-const NUM=['एक','दो','तीन','चार','पाँच'], PRAISE=['शाबाश!','बहुत बढ़िया!','अरे वाह!','क्या बात है!','कमाल कर दिया!'];
+const NUM=['एक','दो','तीन','चार','पाँच'], COUNT=['गिनो, एक!','एक, दो!','एक, दो, तीन!','एक, दो, तीन, चार!','एक, दो, तीन, चार, पाँच!'], PRAISE=['शाबाश!','बहुत बढ़िया!','अरे वाह!','क्या बात है!','कमाल कर दिया!'];
 
 /* --- the building blocks a chapter is written with --- */
 /* say a word → returns how it went */
@@ -343,12 +347,13 @@ async function tapSet(sel,els,label,line,each,remind){task('touch:'+sel);showDo(
   while(left.length){const el=await touch(left,()=>box(left[0]),remind)||left[0];left=left.filter(x=>x!==el);dots(els.length,++i);await each(el,i-1,box(el))}dots(0,0)}
 /* blow into the mic to fill a meter */
 async function blow(line,on){task('blow');showWord({word:'फूऊऊ!',tr:'phoooo',en:'blow'});dots(4,0);
-  await needMic();turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);setListen(true);
+  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);await wait(350);await needMic();quiet(260);setListen(true);
   try{await P(done=>{let acc=0,idle=0,nags=0;const need=1500,bump=v=>{acc=Math.min(need,acc+v);on(acc/need);dots(4,Math.floor(acc/need*4+.01));if(acc>=need)done()};
     det.on=true;det.frame=(dt,loud,rms,th)=>{if(loud||rms>th*.7){bump(dt);idle=0}else idle+=dt;
       if(idle>7500){idle=0;if(++nags>2){on(1);return done()}speak(nags===1?'ज़ोर से फूँक मारो — फूऊऊ!':'एक बार और — फूऊऊ!').catch(()=>{})}};
     micBtn.onclick=()=>{sfx.swish();if(mic.state!=='ok')bump(need/3)};okBtn.onclick=()=>bump(need);
-    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);micStat()}
+    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);closeMic();micStat()}
+  await wait(280);
   dots(0,0)}
 /* say the same word n times; each one does a bit more */
 async function sayN(s,n,first,nexts,each){task('say');showWord(s);dots(n,0);await say(first);
@@ -369,7 +374,7 @@ async function pick(opts,ci,label,line){task('pick');showDo(label);
 async function collect({n=5,make,hi,label,line,start,doneLine}){task('collect');spawn(n,make,hi);showDo(label);dots(n,0);await say(line);
   start&&start();itemsLive=true;lastGot=performance.now();
   try{await P(done=>{let k=0,q=Promise.resolve();const t1=setTimeout(()=>showHint(()=>{const b=items.find(b=>b.alive)||{x:200,y:200};return{x:b.x,y:b.y}}),FAST?50:3500);
-    onGot=()=>{hideHint();sfx.count(k);const w=NUM[k];k++;dots(n,k);q=q.then(()=>say(w+'!')).catch(()=>{});if(k>=n)q.then(()=>done())};
+    onGot=()=>{hideHint();sfx.count(k);const w=COUNT[k];k++;dots(n,k);q=q.then(()=>say(w)).catch(()=>{});if(k>=n)q.then(()=>done())};
     return()=>{clearTimeout(t1);onGot=null;hideHint()}})}finally{clearItems()}
   dots(0,0);await say(doneLine);await wait(700)}
 /* the ending */

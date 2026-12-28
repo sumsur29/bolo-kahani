@@ -81,13 +81,13 @@ CH.uni=(()=>{
       r=await sayWord(W.cloud,'इंद्रधनुष के लिए बारिश चाहिए। चलो, बादल को बुलाते हैं। बोलो — बादल!');
       w.add('s-cloud');sfx.swish();await reward(1,W.cloud,r);
       await taps('#rcloud',$('#rcloud'),()=>({x:165,y:170}),3,'बादल को छुओ!','बादल आ गया! बादल को छुओ, और बारिश गिराओ।',
-        async i=>{rain();sfx.drip();anim($('#rcloud .fb'),'a-squish');await say(['टप!','टप, टप!','टप, टप, टप!'][i])},'बादल को छुओ!');
+        async i=>{rain();sfx.drip();anim($('#rcloud .fb'),'a-squish');await say(['टप, टप!','टप, टप, टप!','टप, टप, टप, टप!'][i])},'बादल को छुओ!');
       await say('अरे वाह, बारिश! अब रंग चाहिए।');await wait(500);
       const keys=['red','yellow','blue'],asks=['इंद्रधनुष में रंग भरो। पहला रंग, बोलो — लाल!','बहुत सुंदर! अब दूसरा रंग। बोलो — पीला!','एक और रंग! बोलो — नीला!'];
       for(let i=0;i<3;i++){const s=W[keys[i]];
         r=await sayWord(s,asks[i]);await reward(2+i,s,r);
         await pick(COLS,i,s.word+' रंग को छुओ!',s.word+' रंग कौन सा है? उसे छुओ!');
-        w.add('s-rb'+i);sfx.magic();hop();await say(s.word+'!');await wait(1100)}
+        w.add('s-rb'+i);sfx.magic();hop();await say(s.word+' रंग!');await wait(1100)}
       w.add('s-gone');await say('इंद्रधनुष बन गया! कितना सुंदर!');await wait(700);
       r=await sayWord(W.magic,'पर परियों का महल कहाँ है? बादलों के पीछे छिपा है! तारा का जादू चाहिए। बोलो — जादू!');
       w.add('s-glow');glow=true;sfx.magic();await reward(5,W.magic,r);
