@@ -74,6 +74,7 @@ h1{font-size:clamp(30px,5vh,40px);line-height:1.15;margin:0;color:var(--terra);f
 #word.do{font-size:clamp(26px,4.2vh,34px);line-height:1.25;margin:6px 0 4px}
 #word.bump{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
 #gloss{font:600 13px/1 "Baloo 2",system-ui,sans-serif;letter-spacing:.04em;opacity:.5;margin:2px 0 8px;min-height:13px}
+#dbg{position:absolute;left:8px;right:8px;bottom:calc(3px + env(safe-area-inset-bottom));margin:0;font:500 10px/1.2 ui-monospace,Menlo,monospace;color:#8a7c63;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #heard{font-size:15px;font-weight:600;color:var(--leaf);margin:0;min-height:0}
 #heard:empty{display:none}
 #dots{display:flex;gap:9px;margin:4px 0 8px}
@@ -235,6 +236,7 @@ h1{font-size:clamp(30px,5vh,40px);line-height:1.15;margin:0;color:var(--terra);f
         <button id="mic" aria-label="बोलो"><svg viewBox="0 0 24 24" fill="none" stroke="#2E2A5A" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#2E2A5A"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></button>
       </div>
       <p id="turn">अब तुम बोलो!</p>
+      <p id="dbg"></p>
       <button id="ok" aria-label="She said it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>
     </div>
     <div class="view v-help">

@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='6';
+const BUILD='7';
 const FAST=/[?&]fast/.test(location.search);            // test hook: skips narration time
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], app=$('#app'), svg=$('#stage'), world=$('#world'), itemsG=$('#items'), NS='http://www.w3.org/2000/svg';
 const bag=$('#bag'), micBtn=$('#mic'), okBtn=$('#ok'), ring=$('#ring'), lineEl=$('#line'), wordEl=$('#word'), glossEl=$('#gloss'), dotsEl=$('#dots'), turnEl=$('#turn'), playV=$('.v-play'), hintEl=$('#hint');
@@ -128,7 +128,6 @@ async function speak(text,o={}){
 async function say(text,o){lineEl.textContent=(o&&o.who?o.who+': ':'')+text;await speak(text,o)}
 
 /* ================= microphone ================= */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recBroken=false;
 const mic={state:'none',stream:null,track:null,err:''};
 let analyser=null,buf=null,floor=.012,lvl=0,thNow=.03,zeroMs=0,zeroTold=false;
 const det={on:false,frame:null,relax:1};
@@ -157,7 +156,7 @@ async function micLost(){if(lostBusy)return;lostBusy=true;mic.state='lost';micSt
 function micStat(){
   $('#micStat').textContent={none:'Not started yet',ok:'Listening normally',tap:'Off — playing with taps',lost:'Reconnecting…',insecure:'Needs an https address',blocked:'Blocked in the browser',nomic:'No microphone found',busy:'In use by another app',error:'Did not start ('+mic.err+')'}[mic.state];
   turnEl.textContent=mic.state==='ok'?'अब तुम बोलो!':'बोलो, फिर बटन दबाओ!';
-  const rn=$('#recNote');if(rn&&S.judge==='word'&&(!SR||recBroken))rn.textContent='Word check is not available here (iPhone home-screen apps and some browsers do not offer it). Running as “any try”. Open the link in Safari or Chrome for real word checking, or use “You ✓”.'}
+  const rn=$('#recNote');if(rn&&S.judge==='word'&&(typeof SR==='undefined'||!SR||recBroken))rn.textContent='Word check is not available here (iPhone home-screen apps and some browsers do not offer it). Running as “any try”. Open the link in Safari or Chrome for real word checking, or use “You ✓”.'}
 const threshold=()=>Math.min(.3,Math.max(.012,Math.max(.03,floor*3.2)*det.relax*S.sens));
 const HELP={
   insecure:['Microphone needs https','This page is not on a secure address, so the browser will not offer the mic. Open the deployed https link instead. You can still play by tapping.'],
@@ -177,6 +176,8 @@ function toast(msg,ms=4500){const t=$('#toast');t.textContent=msg;t.classList.ad
 /* ---- did she say the word? ----
    'word' (default): the phone's Hindi recogniser has to hear the word itself; what it heard is shown on screen.
    'any': any spoken try, but long enough for the word.  'parent': only the grown-up's tick.  The tick always works. */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recBroken=false;
+const dbg={path:'',ev:[],last:''};
 const useSR=()=>S.judge==='word'&&!!SR&&!recBroken&&mic.state==='ok';
 const norm=s=>s.toLowerCase().normalize('NFC').replace(/[\s.,!?।\u200c\u200d\u093c]/g,'');
 function lev(a,b){const m=a.length,n=b.length;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
@@ -188,18 +189,18 @@ function hearSR(s,ms){
   return P(done=>{let live=true,heard='',r=null;const fin=x=>{if(live)done({r:x,heard})},stopT=setTimeout(()=>fin('timeout'),FAST?ms/4:ms);
     function start(){if(!live)return;
       try{r=rec=new SR();r.lang='hi-IN';r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
-        r.onspeechstart=()=>okBtn.classList.add('heard');
-        r.onresult=e=>{const res=e.results[e.results.length-1];heard=(res[0].transcript||'').trim();showHeard(heard);
+        r.onspeechstart=()=>{dbg.ev.push('speech');okBtn.classList.add('heard')};
+        r.onresult=e=>{const res=e.results[e.results.length-1];heard=(res[0].transcript||'').trim();showHeard(heard);dbg.ev.push((res.isFinal?'final:':'part:')+heard);
           for(let j=0;j<res.length;j++)if(wordHit(res[j].transcript,s))return fin('match');
           if(res.isFinal&&heard)fin('wrong')};
-        r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported','network'].includes(e.error)){
+        r.onerror=e=>{dbg.ev.push('err:'+e.error);dbg.err=e.error;if(['not-allowed','service-not-allowed','audio-capture','language-not-supported','network'].includes(e.error)){
           recBroken=true;toast('This browser could not check the words ('+e.error+'). For now any spoken try counts — or use your ✓.',8000);fin('error')}};
-        r.onend=()=>{if(live)setTimeout(start,120)};
-        r.start()}catch(e){recBroken=true;fin('error')}}
+        r.onend=()=>{dbg.ev.push('end');if(live)setTimeout(start,120)};
+        r.start();dbg.ev.push('start')}catch(e){dbg.ev.push('throw:'+(e&&e.name));recBroken=true;fin('error')}}
     okBtn.onclick=()=>fin('ok');micBtn.onclick=()=>fin('poke');det.on=true;det.frame=null;start();
     return()=>{live=false;clearTimeout(stopT);det.on=false;okBtn.onclick=micBtn.onclick=null;okBtn.classList.remove('heard');if(r){try{r.onend=null;r.abort()}catch(e){}}rec=null}})}
 /* no recogniser: listen for a voice that lasts about as long as the word */
-const voiceNeed=s=>clamp(130+50*((s.tr.match(/[aeiou]+/g)||[1]).length),180,300);
+const voiceNeed=s=>clamp(150+115*((s.tr.match(/[aeiou]+/g)||[1]).length),250,520);
 function hear({ms,s,allowSoft}){
   return P(done=>{let heat=0,top=0,soft=0,gap=0,left=ms;const need=voiceNeed(s);
     det.on=true;det.frame=(dt,loud,rms,th)=>{left-=dt;
@@ -208,6 +209,7 @@ function hear({ms,s,allowSoft}){
       if(heat>=need){
         if(S.judge==='parent'&&mic.state==='ok'){heat=top=0;left=Math.max(left,6000);okBtn.classList.add('heard');return}   // she spoke: nudge the grown-up to confirm
         return done('voice')}
+      if(top>110&&gap>650&&S.judge!=='parent')return done('short');            // "ba" for "baadal"
       if(allowSoft&&soft>1100&&top<60)return done('soft');
       if(left<=0)done('timeout')};
     okBtn.onclick=()=>done('ok');
@@ -217,15 +219,15 @@ const needMic=async()=>{if(mic.state==='ok'&&!analyser)await openMic()};
 function setListen(on){listeningUI=on;app.classList.toggle('listening',on);mix()}
 /* a full "say this word" turn: checks it, models it again, and never dead-ends */
 let lastSilent=false;
-/* One turn: voice ends → short gap → listen → short gap → voice. Nothing else plays while it listens. */
 async function listenWord(s){
   window.__words&&window.__words.add(s.word);
-  det.relax=1;let res=null,misses=0,quietMisses=0,softUsed=false;showHeard('');inTurn=true;mix();
+  setListen(true);det.relax=1;let res=null,misses=0,quietMisses=0,softUsed=false;showHeard('');
   try{
     while(!res){
-      let r;
-      if(useSR()){await wait(300);setListen(true);closeMic();try{r=(await hearSR(s,9000)).r}finally{setListen(false)}await wait(250)}   // closeMic then start, back to back, exactly as in build 3
-      else{await needMic();await wait(200);setListen(true);try{r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}finally{setListen(false)}await wait(150)}
+      let r;dbg.path=useSR()?'recogniser':(mic.state==='ok'?'level':'tap');dbg.ev=[];
+      if(useSR()){closeMic();r=(await hearSR(s,9000)).r}                       // hand the mic to the recogniser
+      else{await needMic();r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}
+      dbg.last=r;
       if(r==='ok'||r==='match')res='match';
       else if(r==='voice'||r==='tap')res=r;
       else if(r==='error')continue;
@@ -237,7 +239,7 @@ async function listenWord(s){
         else if(misses===1)await say('मेरे साथ बोलो… — '+s.word+'!');
         else await say('एक बार और, ज़ोर से — '+s.word+'!')}
     }
-  }finally{setListen(false);inTurn=false;det.relax=1;showHeard('');mix()}
+  }finally{setListen(false);det.relax=1;showHeard('')}
   lastSilent=!res&&quietMisses>=3;
   return res||'none';
 }
@@ -265,7 +267,7 @@ function spawn(n,make,hi){clearItems();const xs=[52,122,196,318,356],fr=[.3,.78,
   items=xs.slice(0,n).map((x,i)=>{const m=make(i),el=mk('g',m.html.includes('<image')?'item':'item cut');el.innerHTML=m.html+'<circle r="32" fill="transparent"/>';itemsG.appendChild(el);
     const b={x,y:lo+(hi-lo)*fr[i],c:m.c,el,ph:i*1.3,alive:true,s:0};el.addEventListener('pointerdown',e=>{e.stopPropagation();got(b)});return b});lastGot=performance.now()}
 
-let last=0;
+let last=0,dbgT=0;
 function tick(t){
   const dt=Math.min(50,t-last||16);last=t;const f=dt/16.7;
   let rms=0,peak=0;
@@ -280,6 +282,7 @@ function tick(t){
   if(det.on&&det.frame&&can)det.frame(dt,mic.state==='ok'&&rms>thNow,rms,thNow);
   lvl+=((det.on&&can?rms:0)-lvl)*.3;
   ring.style.transform=det.on?'scale('+(1+Math.min(lvl*7,.75))+')':'';
+  if(det.on||dbgT<t){dbgT=t+250;const d=typeof dbg==='undefined'?null:dbg;if(d&&d.path)$('#dbg').textContent='b'+BUILD+' · '+S.judge+(SR?'':' (no SR)')+(recBroken?' (SR broken'+(d.err?': '+d.err:'')+')':'')+' · '+d.path+(d.path==='level'?' '+rms.toFixed(3)+'/'+thNow.toFixed(3)+(analyser?'':' NO-STREAM'):'')+(d.ev.length?' · '+d.ev.slice(-4).join(' '):'')+(d.last?' → '+d.last:'')+(ac?' · ac:'+ac.state:'')}
   if(sheetOn){$('#meter b').style.transform='scaleX('+Math.min(1,rms/.3)+')';$('#meter u').style.left=Math.min(100,thNow/.3*100)+'%'}
   if(ch){
     ch.tick(t,dt,f,det.on&&can?10+Math.min(26,lvl*220):0);
@@ -344,13 +347,12 @@ async function tapSet(sel,els,label,line,each,remind){task('touch:'+sel);showDo(
   while(left.length){const el=await touch(left,()=>box(left[0]),remind)||left[0];left=left.filter(x=>x!==el);dots(els.length,++i);await each(el,i-1,box(el))}dots(0,0)}
 /* blow into the mic to fill a meter */
 async function blow(line,on){task('blow');showWord({word:'फूऊऊ!',tr:'phoooo',en:'blow'});dots(4,0);
-  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await needMic();await say(line);await wait(200);setListen(true);
+  await needMic();turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);setListen(true);
   try{await P(done=>{let acc=0,idle=0,nags=0;const need=1500,bump=v=>{acc=Math.min(need,acc+v);on(acc/need);dots(4,Math.floor(acc/need*4+.01));if(acc>=need)done()};
     det.on=true;det.frame=(dt,loud,rms,th)=>{if(loud||rms>th*.7){bump(dt);idle=0}else idle+=dt;
       if(idle>7500){idle=0;if(++nags>2){on(1);return done()}speak(nags===1?'ज़ोर से फूँक मारो — फूऊऊ!':'एक बार और — फूऊऊ!').catch(()=>{})}};
     micBtn.onclick=()=>{sfx.swish();if(mic.state!=='ok')bump(need/3)};okBtn.onclick=()=>bump(need);
     return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);micStat()}
-  await wait(200);
   dots(0,0)}
 /* say the same word n times; each one does a bit more */
 async function sayN(s,n,first,nexts,each){task('say');showWord(s);dots(n,0);await say(first);
