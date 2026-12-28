@@ -42,7 +42,7 @@ $('#replay').onclick=()=>begin();$('#more').onclick=goHome;$('#homeBtn').onclick
 
 /* ================= grown-ups sheet ================= */
 let sheetOn=false;
-const SEGS=[['#segSens','sens'],['#segMusic','music'],['#segJudge','judge']];
+const SEGS=[['#segSens','sens'],['#segMusic','music'],['#segJudge','judge'],['#segDbg','dbg']];
 function segs(){SEGS.forEach(([id,k])=>$$(id+' button').forEach(b=>b.classList.toggle('on',String(b.dataset.v)===String(S[k]))));
   $$('#segJudge button')[0].style.display=SR?'':'none';if(!SR&&S.judge==='word')$$('#segJudge button')[1].classList.add('on')}
 SEGS.forEach(([id,k])=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=k==='judge'?b.dataset.v:+b.dataset.v;save();segs();mix()});

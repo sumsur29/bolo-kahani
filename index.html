@@ -74,7 +74,7 @@ h1{font-size:clamp(30px,5vh,40px);line-height:1.15;margin:0;color:var(--terra);f
 #word.do{font-size:clamp(26px,4.2vh,34px);line-height:1.25;margin:6px 0 4px}
 #word.bump{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
 #gloss{font:600 13px/1 "Baloo 2",system-ui,sans-serif;letter-spacing:.04em;opacity:.5;margin:2px 0 8px;min-height:13px}
-#dbg{position:absolute;left:8px;right:8px;bottom:calc(3px + env(safe-area-inset-bottom));margin:0;font:500 10px/1.2 ui-monospace,Menlo,monospace;color:#8a7c63;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dbg{position:absolute;left:8px;right:8px;top:2px;margin:0;font:500 10px/1.2 ui-monospace,Menlo,monospace;color:#8a7c63;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #heard{font-size:15px;font-weight:600;color:var(--leaf);margin:0;min-height:0}
 #heard:empty{display:none}
 #dots{display:flex;gap:9px;margin:4px 0 8px}
@@ -260,6 +260,8 @@ h1{font-size:clamp(30px,5vh,40px);line-height:1.15;margin:0;color:var(--terra);f
     <div class="set"><div>Who decides she said it<small id="recNote">Word: the phone must hear the actual Hindi word. Any try: any spoken attempt of the right length. You: only your ✓ counts. Your ✓ always works.</small></div>
       <div class="seg" id="segJudge"><button data-v="word">Word</button><button data-v="any">Any try</button><button data-v="parent">You ✓</button></div></div>
     <div class="set"><div>Narrator voice<small id="voiceStat">Checking…</small></div></div>
+    <div class="set"><div>Diagnostics line<small>Shows what the mic and recogniser are doing during her turn.</small></div>
+      <div class="seg" id="segDbg"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="row"><button class="pill ghost" id="micRetest">Restart mic</button><button class="pill" id="sheetClose">Done</button></div>
   </div></div>
   <div id="grain"></div>
