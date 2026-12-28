@@ -142,8 +142,8 @@ CH.kite=(()=>{
         <path d="M0-40V44M-30 0Q0-14 30 0" stroke="#8A6A4E" stroke-width="1.6" fill="none"/>
         <circle r="50" fill="transparent"/>
       </g></g>`,
-    hero:{who:'गप्पू',pitch:.8,intro:[['यह गप्पू है।',()=>{hop();sfx.toot()}],['और यह चीकू।',()=>CH.kite.friendHop()]],greet:'गप्पू को नमस्ते बोलो! बोलो — नमस्ते!',reply:'नमस्ते! नमस्ते!',goal:'गप्पू को पतंग उड़ानी है!'},
-    friend:{who:'चीकू',pitch:2},
+    hero:{who:'गप्पू',v:'lo',intro:[['यह गप्पू है।',()=>{hop();sfx.toot()}],['और यह चीकू।',()=>CH.kite.friendHop()]],greet:'गप्पू को नमस्ते बोलो! बोलो — नमस्ते!',reply:'नमस्ते! नमस्ते!',goal:'गप्पू को पतंग उड़ानी है!'},
+    friend:{who:'चीकू',v:'hi'},
     endSub:'पतंग अब तुम्हारी है — उँगली से उड़ाओ!<br>ऊपर के शब्द छूकर फिर सुनो।',
     init(){K={x:262,y:-80,r:0,tx:262,ty:-80,tr:0,amp:1,mode:'away',sx:262,sy:-80};G={y:0,v:0};SP={x:480,tx:480};HAND={x:220,y:442};wind=0;pinA=0;pinBoost=0;
       el={kite:$('#kite'),string:$('#string'),gappu:$('#gappu'),spool:$('#spool'),pin:$('#pin'),ears:$$('#gappu .ear')}},

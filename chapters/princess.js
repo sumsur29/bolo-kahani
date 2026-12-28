@@ -92,8 +92,8 @@ CH.pri=(()=>{
 
 <g id="bal"><g class="cut"><path d="M0 28q6 16-2 34" stroke="#fff" stroke-width="1.600" fill="none"/><ellipse rx="24" ry="29" fill="#F47CA8"/><path d="M-5 28h10l-5-6z" fill="#F47CA8"/><ellipse cx="-9" cy="-11" rx="5" ry="9" fill="#fff" opacity=".45"/></g></g>
 <g id="wand" pointer-events="none"><g class="cut"><path d="M0-26L7-8 26-7 11 5 16 24 0 13-16 24-11 5-26-7-7-8z" fill="#FFD66B" stroke="#fff" stroke-width="3.500" stroke-linejoin="round"/></g></g>`,
-    hero:{who:'पूसी',pitch:1.9,intro:[['यह राजकुमारी मीठी का महल है।',()=>sfx.magic()],['और यह पूसी है।',()=>{CH.pri.friendHop(true);sfx.meow()}]],greet:'पूसी को नमस्ते बोलो! बोलो — नमस्ते!',reply:'म्याऊँ! नमस्ते!',goal:'आज महल में दावत है!'},
-    friend:{who:'पूसी',pitch:1.9},
+    hero:{who:'पूसी',v:'hi',intro:[['यह राजकुमारी मीठी का महल है।',()=>sfx.magic()],['और यह पूसी है।',()=>{CH.pri.friendHop(true);sfx.meow()}]],greet:'पूसी को नमस्ते बोलो! बोलो — नमस्ते!',reply:'म्याऊँ! नमस्ते!',goal:'आज महल में दावत है!'},
+    friend:{who:'पूसी',v:'hi'},
     endSub:'जादू की छड़ी अब तुम्हारी है — उँगली से घुमाओ!<br>ऊपर के शब्द छूकर फिर सुनो।',
     init(){Q={x:200,y:416,s:.42,tx:200,ty:416,ts:.42,j:0,v:0,spin:0};B={x:252,y:452,s:.16,ts:.16,free:false};Wd={x:200,y:230,tx:200,ty:230,on:false};out=false;
       el={pri:$('#pri'),bal:$('#bal'),wand:$('#wand')}},
