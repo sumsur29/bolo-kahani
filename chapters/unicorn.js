@@ -7,7 +7,7 @@ CH.uni=(()=>{
   let T,veil,el,trail=0,glow=false;const top=()=>Math.max(skyTop+110,190);
   function rain(){for(let i=0;i<9;i++){const l=mk('path');l.setAttribute('d','M'+(118+i*11+Math.random()*6)+' 236v12');l.setAttribute('stroke',['#B9A8E8','#8FD3BC','#F3A9C8'][i%3]);l.setAttribute('stroke-width','4');l.setAttribute('stroke-linecap','round');$('#fx').appendChild(l);
     l.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(230px)',opacity:.2}],{duration:700+Math.random()*300,delay:Math.random()*200,easing:'ease-in'}).onfinish=()=>l.remove()}}
-  return {id:'uni',title:'तारा का इंद्रधनुष',sub:'रंग · बादल · जादू',beat:.36,
+  return {words:W,id:'uni',title:'तारा का इंद्रधनुष',sub:'रंग · बादल · जादू',beat:.36,
     mel:['C5','E5','G5','E5','A5','G5','E5',0,'D5','E5','G5','A5','G5','E5','D5',0,'C5','E5','G5','C6','A5','G5','E5',0,'D5','E5','D5','C5','C5',0,0,0],
     cover:'<svg viewBox="0 0 118 92"><image href="img/uni-bg.jpg" x="0" y="-96" width="118" height="210" preserveAspectRatio="none"/><g fill="none" stroke-width="7"><path d="M4 96A55 55 0 0 1 114 96" stroke="#EE7D78"/><path d="M11 96A48 48 0 0 1 107 96" stroke="#F7D97E"/><path d="M18 96A41 41 0 0 1 100 96" stroke="#92B7E3"/></g><image href="img/tara.webp" x="22" y="14" width="76" height="74"/></svg>',
     svg:`<image href="img/uni-bg.jpg" x="0" y="-111" width="400" height="711" preserveAspectRatio="none"/>

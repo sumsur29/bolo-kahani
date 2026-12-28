@@ -6,7 +6,7 @@ CH.pri=(()=>{
   const BF=['#F5B5C8','#F7D97E','#C9B6F0','#A8DCCB','#FFF3C4'];
   const bfly=i=>({c:BF[i],html:'<g class="flut"><image href="img/butterfly.webp" x="-27" y="-26" width="54" height="51"/></g>'});
   let Q,B,Wd,el,out,fest;
-  return {id:'pri',title:'राजकुमारी की दावत',sub:'महल · ताज · तितली',beat:.28,
+  return {words:W,id:'pri',title:'राजकुमारी की दावत',sub:'महल · ताज · तितली',beat:.28,
     mel:['G5','E5','C5','E5','G5','A5','G5',0,'A5','G5','E5','G5','D5','E5','D5',0,'C5','D5','E5','G5','A5','C6','A5',0,'G5','E5','D5','E5','C5',0,0,0],
     cover:'<svg viewBox="0 0 118 92"><image href="img/pri-bg.jpg" x="-10" y="-60" width="138" height="245" preserveAspectRatio="none"/><image href="img/meethi.webp" x="38" y="16" width="44" height="76"/></svg>',
     svg:`<image href="img/pri-bg.jpg" x="0" y="-111" width="400" height="711" preserveAspectRatio="none"/>

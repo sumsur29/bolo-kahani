@@ -13,7 +13,7 @@ CH.kite=(()=>{
     else if(m==='strain'){K.tx=284;K.ty=340;K.tr=10;K.amp=5}
     else if(m[0]==='u'){const n=+m[2];K.tx=284-n*10;K.ty=340+(topY()-340)*n/3;K.tr=10-n*5;K.amp=6+n*3}
     else if(m==='free'){K.tr=-4;K.amp=5}}
-  return {id:'kite',title:'गप्पू की पतंग',sub:'पतंग · हवा · गुब्बारे',beat:.31,
+  return {words:W,id:'kite',title:'गप्पू की पतंग',sub:'पतंग · हवा · गुब्बारे',beat:.31,
     mel:['E5','G5','A5','G5','E5','D5','C5',0,'D5','E5','G5','E5','D5','C5','D5',0,'E5','G5','A5','C6','A5','G5','E5',0,'G5','E5','D5','E5','C5',0,0,0],
     cover:'<svg viewBox="0 0 118 92"><image href="img/kite-bg.jpg" x="0" y="-92" width="118" height="210" preserveAspectRatio="none"/><image href="img/kite-red.webp" x="62" y="2" width="40" height="58"/><image href="img/gappu.webp" x="8" y="22" width="62" height="69"/></svg>',
     svg:`<image href="img/kite-bg.jpg" x="0" y="-111" width="400" height="711" preserveAspectRatio="none"/>

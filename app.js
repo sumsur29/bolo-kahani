@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='8';
+const BUILD='10';
 const FAST=/[?&]fast/.test(location.search);            // test hook: skips narration time
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], app=$('#app'), svg=$('#stage'), world=$('#world'), itemsG=$('#items'), NS='http://www.w3.org/2000/svg';
 const bag=$('#bag'), micBtn=$('#mic'), okBtn=$('#ok'), ring=$('#ring'), lineEl=$('#line'), wordEl=$('#word'), glossEl=$('#gloss'), dotsEl=$('#dots'), turnEl=$('#turn'), playV=$('.v-play'), hintEl=$('#hint');
@@ -7,7 +7,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const task=x=>{window.__task=x};
 
 /* ================= settings + progress ================= */
-const S={music:1,sens:1,judge:'word',dbg:0,done:{}};
+const S={music:1,sens:1,judge:'word',dbg:0,done:{},words:{},fresh:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bolo.v4')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('bolo.v4',JSON.stringify(S))}catch(e){}};
 
@@ -48,6 +48,12 @@ const sfx={
   boing(){quiet(450);tone({f:190,f2:640,d:.14,v:.25});tone({f:640,f2:420,at:.14,d:.2,v:.2})},
   toot(){quiet(650);[0,.012].forEach(x=>{tone({type:'sawtooth',f:233*(1+x),f2:349*(1+x),d:.22,v:.11});tone({type:'sawtooth',f:349*(1+x),f2:330*(1+x),at:.22,d:.3,v:.11})})},
   neigh(){quiet(750);[1250,1050,1180,900,760].forEach((f,i)=>tone({type:'triangle',f,f2:f*.82,at:i*.09,d:.11,v:.15}))},
+  moo(){quiet(900);[0,.02].forEach(x=>{tone({type:'sawtooth',f:150*(1+x),f2:118*(1+x),d:.75,v:.1,a:.08});tone({type:'triangle',f:300,f2:236,d:.75,v:.07,a:.08})})},
+  bleat(){quiet(700);for(let i=0;i<5;i++)tone({type:'sawtooth',f:520+(i%2?28:-28),at:i*.085,d:.1,v:.09})},
+  cluck(){quiet(500);[0,.1,.19,.36].forEach((at,i)=>tone({type:'square',f:i===3?1150:820,f2:i===3?700:600,at,d:.06,v:.09}))},
+  munch(){quiet(500);hiss({ft:'lowpass',ff:1600,d:.09,v:.4});hiss({ft:'lowpass',ff:1300,at:.16,d:.09,v:.4})},
+  ding(){quiet(500);bell(N.A5,0,.2);bell(N.E6,.02,.1)},
+  gallop(){quiet(700);for(let i=0;i<6;i++)tone({f:i%3===2?170:120,f2:70,at:i*.1,d:.07,v:.3})},
   meow(){quiet(650);tone({type:'triangle',f:620,f2:980,d:.18,v:.16});tone({type:'triangle',f:980,f2:540,at:.18,d:.34,v:.16})},
   chirp(){quiet(450);tone({f:2100,f2:3300,d:.09,v:.14});tone({f:2500,f2:3600,at:.13,d:.09,v:.14})},
   swish(){quiet(450);hiss({ff:700,ff2:2600,d:.3,v:.25,q:.8})},
@@ -243,6 +249,7 @@ async function listenWord(s){
     }
   }finally{setListen(false);det.relax=1;showHeard('')}
   lastSilent=!res&&quietMisses>=3;
+  if(res)record(s.word);
   return res||'none';
 }
 
@@ -314,7 +321,7 @@ const showHint=fn=>{hintFn=fn;hintEl.classList.add('on')}, hideHint=()=>{hintFn=
 function showWord(s){playV.classList.add('say');wordEl.className='';wordEl.textContent=s.word;glossEl.textContent=s.tr+' · '+s.en;anim(wordEl,'bump')}
 function showDo(text){playV.classList.remove('say');wordEl.className='do';wordEl.textContent=text;glossEl.textContent='';anim(wordEl,'bump')}
 function dots(n,k){dotsEl.innerHTML='';for(let i=0;i<n;i++){const d=document.createElement('i');if(i<k)d.className='on';dotsEl.appendChild(d)}}
-function chip(s,softly){lastWord=s.word;const b=document.createElement('button');b.className='chip'+(softly?' soft':'');b.textContent=s.word;
+function chip(s,softly){lastWord=s.word;const b=document.createElement('button');b.className='chip'+(softly?' soft':'');b.innerHTML=(WIMG[s.word]?'<img src="img/'+WIMG[s.word]+'.webp" alt="">':'')+s.word;
   b.onclick=()=>{if(!speakN&&!det.on)speak('बोलो — '+s.word+'!').catch(()=>{})};bag.appendChild(b)}
 function confetti(){const box=$('#confetti'),cols=['#E2483D','#F5B544','#5E9C6B','#8795C6','#F47CA8','#A99BEA','#fff'];box.innerHTML='';
   for(let i=0;i<60;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cols[i%cols.length];
@@ -361,8 +368,8 @@ async function sayN(s,n,first,nexts,each){task('say');showWord(s);dots(n,0);awai
   for(let k=1;k<=n;k++){await listenWord(s);each(k);sfx.step(k);dots(n,k);anim(wordEl,'bump');if(k<n)await say(nexts[k-1])}
   dots(0,0);await wait(700);sfx.jingle(5);star();hop();chip(s)}
 /* which one is it? three choices, the wrong ones gently say what they are */
-async function pick(opts,ci,label,line){task('pick');showDo(label);
-  const slots=[100,200,310].sort(()=>Math.random()-.5),y=clamp(skyTop+70,250,300);
+async function pick(opts,ci,label,line,y0){task('pick');showDo(label);
+  const slots=[100,200,310].sort(()=>Math.random()-.5),y=y0||clamp(skyTop+70,250,300);
   const els=opts.map((o,i)=>{const el=mk('g',o.html.includes('<image')?'item':'item cut');el.innerHTML='<g class="fb">'+o.html+'</g><circle r="38" fill="transparent"/>';el.setAttribute('transform','translate('+slots[i]+' '+y+')');itemsG.appendChild(el);
     el.firstChild.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:450,easing:'cubic-bezier(.3,1.6,.5,1)'});return el});
   window.__pick=els[ci];sfx.boing();
@@ -382,8 +389,14 @@ async function collect({n=5,make,hi,label,line,start,doneLine}){task('collect');
 async function finale(s,r,line){confetti();sfx.win();chip(s,r==='none');star();ch.party&&ch.party();
   const h=setInterval(()=>{hop();ch.friendHop(true)},520);
   try{await wait(2600);await say(line)}finally{clearInterval(h)}
-  await wait(600);task('end');S.done[ch.id]=1;save();ch.after&&ch.after();$('#endSub').innerHTML=ch.endSub;
+  await wait(600);task('end');S.done[ch.id]=(S.done[ch.id]||0)+1;save();ch.after&&ch.after();$('#endSub').innerHTML=ch.endSub;
   app.classList.remove('playing');app.classList.add('ended')}
+
+/* ================= her word book ================= */
+const WIMG={'नमस्ते':'chunmun','बादल':'cloud','लाल':'drop-red','पीला':'drop-yellow','नीला':'drop-blue','जादू':'wand','उड़ो':'tara-fly','टाटा':'tara',
+  'खोलो':'door-l','ताज':'crown','फूल':'flower','गुब्बारा':'balloon','नाचो':'meethi-twirl','सुंदर':'butterfly','पतंग':'kite-red','धागा':'spool','हवा':'kite-white','ऊपर':'bl-blue','वाह':'star',
+  'गाय':'cow','दूध':'milk','बकरी':'goat','मुर्गी':'hen','अंडा':'egg','घोड़ा':'horse','चलो':'gappu','आम':'mango','केला':'banana','सेब':'apple','रोटी':'roti','खाओ':'basket'};
+function record(word){const w=S.words[word]||{n:0,f:Date.now()};if(!w.n)S.fresh=(S.fresh||0)+1;w.n++;w.t=Date.now();S.words[word]=w;save()}
 
 /* ================= chapters ================= */
 const CH={}, HELLO={word:'नमस्ते',tr:'namaste',en:'hello',alts:['नमस्ते','नमस्कार','namaste']};
