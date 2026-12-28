@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='5';
+const BUILD='6';
 const FAST=/[?&]fast/.test(location.search);            // test hook: skips narration time
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], app=$('#app'), svg=$('#stage'), world=$('#world'), itemsG=$('#items'), NS='http://www.w3.org/2000/svg';
 const bag=$('#bag'), micBtn=$('#mic'), okBtn=$('#ok'), ring=$('#ring'), lineEl=$('#line'), wordEl=$('#word'), glossEl=$('#gloss'), dotsEl=$('#dots'), turnEl=$('#turn'), playV=$('.v-play'), hintEl=$('#hint');
@@ -217,15 +217,14 @@ const needMic=async()=>{if(mic.state==='ok'&&!analyser)await openMic()};
 function setListen(on){listeningUI=on;app.classList.toggle('listening',on);mix()}
 /* a full "say this word" turn: checks it, models it again, and never dead-ends */
 let lastSilent=false;
-/* The mic is closed whenever the game is talking: an open mic makes phones switch to "call" audio, which muffles
-   the voice. So each turn is: voice ends → short gap → mic opens → she speaks → mic closes → short gap → voice. */
+/* One turn: voice ends → short gap → listen → short gap → voice. Nothing else plays while it listens. */
 async function listenWord(s){
   window.__words&&window.__words.add(s.word);
   det.relax=1;let res=null,misses=0,quietMisses=0,softUsed=false;showHeard('');inTurn=true;mix();
   try{
     while(!res){
       let r;
-      if(useSR()){await wait(420);closeMic();setListen(true);try{r=(await hearSR(s,9000)).r}finally{setListen(false)}await wait(280)}
+      if(useSR()){await wait(300);setListen(true);closeMic();try{r=(await hearSR(s,9000)).r}finally{setListen(false)}await wait(250)}   // closeMic then start, back to back, exactly as in build 3
       else{await needMic();await wait(200);setListen(true);try{r=await hear({ms:misses?8500:7500,s,allowSoft:!softUsed&&mic.state==='ok'})}finally{setListen(false)}await wait(150)}
       if(r==='ok'||r==='match')res='match';
       else if(r==='voice'||r==='tap')res=r;
@@ -345,12 +344,12 @@ async function tapSet(sel,els,label,line,each,remind){task('touch:'+sel);showDo(
   while(left.length){const el=await touch(left,()=>box(left[0]),remind)||left[0];left=left.filter(x=>x!==el);dots(els.length,++i);await each(el,i-1,box(el))}dots(0,0)}
 /* blow into the mic to fill a meter */
 async function blow(line,on){task('blow');showWord({word:'फूऊऊ!',tr:'phoooo',en:'blow'});dots(4,0);
-  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await say(line);await needMic();await wait(200);setListen(true);
+  turnEl.textContent=mic.state==='ok'?'फूँक मारो!':'बटन दबाओ!';await needMic();await say(line);await wait(200);setListen(true);
   try{await P(done=>{let acc=0,idle=0,nags=0;const need=1500,bump=v=>{acc=Math.min(need,acc+v);on(acc/need);dots(4,Math.floor(acc/need*4+.01));if(acc>=need)done()};
     det.on=true;det.frame=(dt,loud,rms,th)=>{if(loud||rms>th*.7){bump(dt);idle=0}else idle+=dt;
       if(idle>7500){idle=0;if(++nags>2){on(1);return done()}speak(nags===1?'ज़ोर से फूँक मारो — फूऊऊ!':'एक बार और — फूऊऊ!').catch(()=>{})}};
     micBtn.onclick=()=>{sfx.swish();if(mic.state!=='ok')bump(need/3)};okBtn.onclick=()=>bump(need);
-    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);if(useSR())closeMic();micStat()}
+    return()=>{det.on=false;det.frame=null;micBtn.onclick=okBtn.onclick=null}})}finally{setListen(false);micStat()}
   await wait(200);
   dots(0,0)}
 /* say the same word n times; each one does a bit more */
